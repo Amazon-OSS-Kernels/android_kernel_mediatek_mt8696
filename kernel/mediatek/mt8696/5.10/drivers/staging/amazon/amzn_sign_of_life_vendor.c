@@ -42,7 +42,8 @@
 extern void __iomem *toprgu_base;
 #define MTK_WDT_BASE			toprgu_base
 #define MTK_WDT_NONRST_REG2		(MTK_WDT_BASE+0x0024)
-
+#define WD_SOL_VALID_MASK (WD_SOL_BOOT_REASON_MASK | WD_SOL_SHUTDOWN_MASK | \
+		WD_SOL_THERMAL_SHUTDOWN_MASK | WD_SOL_SPECIAL_MODE_MASK)
 
 
 /* Use to record cold boot reason*/
@@ -51,24 +52,67 @@ life_cycle_reason_t lcr_boot = LIFE_CYCLE_NOT_AVAILABLE;
 static char __lcr_cmdline[COMMAND_LINE_SIZE];
 static char *lcr_cmdline = __lcr_cmdline;
 
-bool wdt_status_cmdline = false;
-bool rc_exp_type_cmdline = false;
-static int __init rc_wdt_status_setup (char *str){
-	if (strncmp(str, "0", 1) == 0)
-		wdt_status_cmdline = true;
-	return 1;
-}
+/* exp_type is set while ATF handle reset SMC call */
+static unsigned int exp_type;
+/* wdt_status is read and transfer from wdt_status register */
+static unsigned int wdt_status;
 
+static int __init rc_wdt_status_setup (char *str)
+{
+	long val;
+
+	if (!kstrtol(str, 10, &val))
+		wdt_status = val;
+
+	return 0;
+}
 early_param("rc_wdt_status", rc_wdt_status_setup);
 
-static int __init rc_exp_type_setup (char *str){
-	if (strncmp(str, "0", 1) == 0)
-		rc_exp_type_cmdline = true;
-	return 1;
-}
+static int __init rc_exp_type_setup (char *str)
+{
+	long val;
 
+	if (!kstrtol(str, 10, &val))
+		exp_type = val;
+
+	return 0;
+}
 early_param("rc_exp_type", rc_exp_type_setup);
 
+static int get_boot_reason_from_cmdline(void)
+{
+	if (!exp_type && !wdt_status)
+		return COLDBOOT_BY_POWER_SUPPLY;
+
+	switch (exp_type) {
+	case AEE_EXP_TYPE_HWT:
+	case AEE_EXP_TYPE_HANG_DETECT:
+		return WARMBOOT_BY_KERNEL_WATCHDOG;
+	case AEE_EXP_TYPE_KE:
+	case AEE_EXP_TYPE_NESTED_PANIC:
+		return WARMBOOT_BY_KERNEL_PANIC;
+	/* Not used now */
+	//case AEE_EXP_TYPE_SMART_RESET:
+	//case AEE_EXP_TYPE_LK_CRASH:
+	default:
+		if (wdt_status & RE_BOOT_BY_WDT_HW)
+			return WARMBOOT_BY_HW_WATCHDOG;
+		else if (wdt_status &
+			 (RE_BOOT_BY_SPM_THERMAL | RE_BOOT_BY_THERMAL_DIRECT))
+			return THERMAL_SHUTDOWN_REASON_SOC;
+		else if (wdt_status & RE_BOOT_BY_SPM)
+			return WARMBOOT_BY_SCPSYS_TIMEOUT;
+		else if (wdt_status & RE_BOOT_BY_DEBUG)
+			return WARMBOOT_BY_DEBUG;
+		else if (wdt_status & RE_BOOT_BY_SECURITY)
+			return WARMBOOT_BY_SECURITY_RESET;
+	}
+
+	pr_err("Unable to parse boot reason. exp_type=%d, wdt_statu=%d\n",
+			exp_type, wdt_status);
+
+	return LIFE_CYCLE_NOT_AVAILABLE;
+}
 
 static const char *lcr_get_cmd(void)
 {
@@ -178,6 +222,16 @@ static int (vendor_read_boot_reason)(life_cycle_reason_t *boot_reason)
 
 	printk(KERN_INFO"%s: boot_reason is 0x%x\n", __func__, vendor_breason);
 
+	/*
+	 * If we can't read the valid reason from nonrst2, then try to read the
+	 * reason from 'wdt_status' and 'exp_type'. These 2 arguments are
+	 * used for mtk boot reason.
+	 */
+	if ((vendor_breason & WD_SOL_VALID_MASK) == 0) {
+		*boot_reason = get_boot_reason_from_cmdline();
+		return 0;
+	}
+
 	if (vendor_breason & (1<<WD_SOL_WARM_BOOT_KERNEL_WDOG))
 		*boot_reason = WARMBOOT_BY_KERNEL_WATCHDOG;
 	else if (vendor_breason & (1<<WD_SOL_WARM_BOOT_KERNEL_PANIC))
@@ -190,11 +244,11 @@ static int (vendor_read_boot_reason)(life_cycle_reason_t *boot_reason)
 		*boot_reason = COLDBOOT_BY_USB;
 	else if (vendor_breason & (1<<WD_SOL_COLD_BOOT_POWER_KEY))
 		*boot_reason = COLDBOOT_BY_POWER_KEY;
-	else if (vendor_breason & (1<<WD_SOL_COLD_BOOT_POWER_SUPPLY) || (rc_exp_type_cmdline && wdt_status_cmdline))
+	else if (vendor_breason & (1<<WD_SOL_COLD_BOOT_POWER_SUPPLY))
 		*boot_reason = COLDBOOT_BY_POWER_SUPPLY;
 	else {
 		printk(KERN_ERR"Failed to read boot reason\n");
-	return -1;
+		return -1;
 	}
 
 	return 0;

@@ -18,7 +18,7 @@
 
 #define REVISE_VAL(ori, val)	(((ori) < 0) ? ((ori) + (val)) : (ori))
 
-struct video_scale_info;
+struct mtk_fg_vsc_info;
 
 struct fg_gns_ar_block_info {
 	bool ar_block_alloc;
@@ -78,6 +78,11 @@ void disp_fg_pre_process_gns(struct mtk_av1_film_grain_params *params,
 			     struct fg_hw_adl_output *params_hw_adl,
 			     struct fg_gns_ar_block_info *gns_ar_info);
 
+void disp_fg_pre_process_gns_only(struct mtk_av1_film_grain_params *params,
+				  struct fg_gns_basic_info *gns_info,
+				  struct fg_hw_adl_output *params_hw_adl,
+				  struct fg_gns_ar_block_info *gns_ar_info);
+
 void disp_fg_init_gns_basic_info(struct fg_gns_basic_info *gns_info);
 
 void disp_fg_init_gns_grain_info(struct mtk_av1_film_grain_params *params,
@@ -85,12 +90,11 @@ void disp_fg_init_gns_grain_info(struct mtk_av1_film_grain_params *params,
 				 struct fg_gns_basic_info *gns_info);
 
 void disp_fg_update_gns_ar_block_info(struct fg_gns_basic_info *gns_info,
-				      struct video_scale_info *scale_info,
+				      struct mtk_fg_vsc_info *scale_info,
 				      struct fg_gns_ar_block_info *gns_ar_info);
 
 void disp_fg_free_gns_ar_block(struct fg_gns_ar_block_info *gns_ar_info);
 
 void disp_fg_pre_process_ar_coeffs(struct fg_hw_reg_output *hw_reg);
 
-extern int get_random_number(int bits);
 #endif /* __DISP_FG_PRE_DRV_H__ */

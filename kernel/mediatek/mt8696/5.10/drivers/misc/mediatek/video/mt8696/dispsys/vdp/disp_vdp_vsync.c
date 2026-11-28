@@ -441,50 +441,36 @@ void vdp_prepare_GCE_command(struct cmdq_pkt *pkt_main,
 
 static void vdp_config_film_grain(u32 vdp_id, struct video_buffer_info *buf)
 {
-	struct mtk_av1_film_grain_params *fg_param = NULL;
-	struct mtk_disp_film_grain_md_t film_grain_info = {0};
 	int ret = 0;
-	struct video_scale_info scale_info = {0};
 	struct mtk_disp_vdp_cap *vdp_cap = &vdp_scale_info[vdp_id];
 
 	if (!buf->is_film_grain)
 		return;
+
+	if (buf->film_grain_info.len_all >= DOVI_MD_MAX_LEN) {
+		DISP_LOG_E("fg size too long %d do not config\n",
+			   buf->film_grain_info.len_all);
+		return;
+	}
+
+	vdp_printf(VDP_FG_LOG,
+		   "%s svp %d handle %u offset[%u %u] [%u %u] pts %llu\n",
+		   __func__,
+		   buf->film_grain_info.svp,
+		   buf->film_grain_info.sec_handle,
+		   buf->film_grain_info.offset,
+		   buf->film_grain_info.offset_i,
+		   buf->film_grain_info.len,
+		   buf->film_grain_info.len_i,
+		   buf->film_grain_info.pts);
+
 	if (buf->film_grain_info.svp) {
-		memset(&film_grain_info, 0, sizeof(film_grain_info));
-		film_grain_info.sec_handle =
-			buf->film_grain_info.sec_handle;
-		film_grain_info.offset =
-			buf->film_grain_info.sec_handle_offset;
-		film_grain_info.len = buf->film_grain_info.len;
-		film_grain_info.pts = buf->film_grain_info.pts;
-		/* get film grain info from tz */
-		ret = fg_sec_get_params(&film_grain_info);
+		ret = fg_sec_get_params(&buf->film_grain_info);
 		if (ret)
 			return;
-		memcpy(buf->film_grain_info.buff, film_grain_info.addr,
-			film_grain_info.len);
-
-		vdp_printf(VDP_FG_LOG,
-			   "fg handle %d %d %d pts %lld\n",
-			   film_grain_info.sec_handle,
-			   film_grain_info.offset,
-			   film_grain_info.len,
-			   film_grain_info.pts);
 	}
 
-	if (vdp_cap->need_resizer) {
-		scale_info.src_w = vdp_cap->crop.width;
-		scale_info.src_h = vdp_cap->crop.height;
-	} else {
-		scale_info.src_w = buf->crop.width;
-		scale_info.src_h = buf->crop.height;
-	}
-	scale_info.dst_w = buf->tgt.width;
-	scale_info.dst_h = buf->tgt.height;
-	disp_fg_config_scale_info(vdp_id, &scale_info);
-
-	fg_param = (struct mtk_av1_film_grain_params *)buf->film_grain_info.buff;
-	disp_fg_config(vdp_id, fg_param);
+	disp_fg_config(vdp_id, buf, vdp_cap);
 }
 
 /*convert the input information to hw structure */

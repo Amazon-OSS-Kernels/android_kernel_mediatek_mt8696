@@ -14,8 +14,9 @@
 #ifndef __DISP_IRQ_H__
 #define __DISP_IRQ_H__
 
-#include "disp_sys_hal.h"
 #include "vdout_sys_hal.h"
+//#include "disp_sys_hal.h"
+#include "disp_hal/disp_sys/disp_sys_hal.h"
 #include <linux/device.h>
 #include <linux/types.h>
 
@@ -42,7 +43,10 @@ enum DISP_IRQ_E {
 	DISP_IRQ_DISP4_VSYNC = 0x1 << 31 | DISP_SYS_IRQ_DISP4_VSYNC,
 	DISP_IRQ_R2R_VSYNC = 0x1 << 31 | DISP_SYS_IRQ_R2R_VSYNC,
 	DISP_IRQ_FEFIFO_VDO3 = 0x1 << 31 | DISP_SYS_IRQ_FEFIFO_VDO3,
-	DISP_IRQ_FEFIFO_VDO4 = 0x1 << 31 | DISP_SYS_IRQ_FEFIFO_VDO4
+	DISP_IRQ_FEFIFO_VDO4 = 0x1 << 31 | DISP_SYS_IRQ_FEFIFO_VDO4,
+	/*mmsys irq bit*/
+	DISP_IRQ_VIDEO_IN = 0x3 << 30 | MM_SYS_IRQ_VIDEO_IN_B,
+	DISP_IRQ_OSD_FHD_VSYNC = 0x3 << 30 | MM_SYS_IRQ_OSD_FHD_VSYNC,
 };
 
 #define DISP_IRQ_IS_VDOUT_SYS(irq) ((irq & 0x80000000) == 0)

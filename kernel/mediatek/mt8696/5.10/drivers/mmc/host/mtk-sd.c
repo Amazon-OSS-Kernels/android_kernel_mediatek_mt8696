@@ -818,12 +818,12 @@ static void msdc_gate_clock(struct mmc_host *mmc)
 
 	if (host->crypto_clk)
 		clk_disable_unprepare(host->crypto_clk);
+	if (host->bus_clk)
+		clk_disable_unprepare(host->bus_clk);
 	if (host->src_clk_cg)
 		clk_disable_unprepare(host->src_clk_cg);
 	if (host->src_clk)
 		clk_disable_unprepare(host->src_clk);
-	if (host->bus_clk)
-		clk_disable_unprepare(host->bus_clk);
 	if (host->h_clk)
 		clk_disable_unprepare(host->h_clk);
 	if (host->axi_clk)
@@ -844,14 +844,14 @@ static void msdc_ungate_clock(struct mmc_host *mmc)
 		clk_prepare_enable(host->axi_clk);
 	if (host->ahb_clk)
 		clk_prepare_enable(host->ahb_clk);
-	if (host->bus_clk)
-		clk_prepare_enable(host->bus_clk);
 	if (host->h_clk)
 		clk_prepare_enable(host->h_clk);
 	if (host->src_clk)
 		clk_prepare_enable(host->src_clk);
 	if (host->src_clk_cg)
 		clk_prepare_enable(host->src_clk_cg);
+	if (host->bus_clk)
+		clk_prepare_enable(host->bus_clk);
 	if (host->crypto_clk)
 		clk_prepare_enable(host->crypto_clk);
 

@@ -1883,10 +1883,9 @@ static void cmdq_flush_async_cb(struct cmdq_cb_data data)
 	if (data.err == -EINVAL)
 		cmdq_pkt_err_irq_dump(pkt);
 
+	complete(&pkt->cmplt);
 	if (item->cb)
 		item->cb(user_data);
-	complete(&pkt->cmplt);
-	item->done = true;
 }
 #endif
 

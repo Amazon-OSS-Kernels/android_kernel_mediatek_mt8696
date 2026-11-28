@@ -4,7 +4,7 @@
  */
 
 
-#define LOG_TAG "VDP"
+#define LOG_TAG "FG"
 
 #include <linux/delay.h>
 #include <linux/kthread.h>
@@ -22,19 +22,19 @@
 
 #include "disp_hw_mgr.h"
 #include "disp_adl_if.h"
+#include "disp_vdp_if.h"
 #include "disp_fg_if.h"
+#include "disp_fg_common.h"
 #include "disp_fg_drv.h"
+#include "disp_fg_drv_v2.h"
 #include "disp_fg_debug.h"
-#include "fg_hal.h"
 #include "disp_path.h"
 #include "fmt_hal.h"
 
 u32 fg_dbg_level = FG_DEFAULT_LOG;
 
 bool fg_start[MAX_FG];
-
-static struct adl_src_tbl fg_adl_tbl[MAX_FG];
-static struct mtk_av1_film_grain_params fg_params[MAX_FG];
+static bool fg_force_bypass;
 
 static struct disp_fg_sof fg_sof[MAX_FG][DISP_FG_SOF_NR] = {
 	{
@@ -96,23 +96,6 @@ static int disp_fg_parse_dev_node(void)
 	return FG_OK;
 }
 
-static void disp_fg_init_adl_tbl(u32 fg_hw_id, struct adl_src_tbl *adl_tbl)
-{
-	if (!adl_tbl)
-		return;
-
-	FG_FUNC();
-
-	if (fg_hw_id == MAIN_FG)
-		adl_tbl->client = FILM_GRAIN_MAIN;
-	else
-		adl_tbl->client = FILM_GRAIN_SUB;
-	adl_tbl->fgrain.p_data = kmalloc(FILMG_SRC_LEN, GFP_KERNEL);
-	adl_tbl->fgrain.used_size = FILMG_SRC_LEN;
-
-	FG_LOG_I("fg %d adl_tbl base 0x%p\n", fg_hw_id, adl_tbl->fgrain.p_data);
-}
-
 static int disp_fg_init(struct disp_hw_common_info *info)
 {
 	u32 idx;
@@ -122,7 +105,7 @@ static int disp_fg_init(struct disp_hw_common_info *info)
 	disp_fg_parse_dev_node();
 
 	for (idx = 0; idx < MAX_FG; idx++)
-		disp_fg_init_adl_tbl(idx, &fg_adl_tbl[idx]);
+		disp_fg_init_adl_tbl(idx);
 
 	fg_debug_init();
 
@@ -253,6 +236,7 @@ static int disp_fg_stop(void *data)
 	fg_start[layer_id] = false;
 
 	disp_fg_free_gns_ar_scale_info(layer_id);
+	disp_fg_clean_sets_buf(layer_id);
 
 	return FG_OK;
 }
@@ -272,56 +256,33 @@ static int disp_fg_cmd_handler(enum DISP_CMD cmd, void *data)
 	return 0;
 }
 
-u8 *disp_fg_get_adl_tbl(u32 fg_hw_id)
+int disp_fg_set_dbg_level_enable(uint32_t level)
 {
-	struct adl_src_tbl *adl_tbl;
-
-	if (fg_hw_id >= MAX_FG) {
-		FG_ERR("invalid hw id %d\n", fg_hw_id);
-		return NULL;
+	if (level > 0xFF) {
+		FG_LOG_I("set dbg level fail %x 0x%X\n",
+			 level, fg_dbg_level);
+		return -EINVAL;
+	} else {
+		fg_dbg_level = level;
+		FG_LOG_I("set dbg level %x 0x%X\n",
+			 level, fg_dbg_level);
 	}
 
-	adl_tbl = &fg_adl_tbl[fg_hw_id];
-
-	FG_LOG_I("fg %d adl_tbl base 0x%p\n",
-		fg_hw_id, adl_tbl->fgrain.p_data);
-
-	return adl_tbl->fgrain.p_data;
-}
-
-struct mtk_av1_film_grain_params *disp_fg_get_param(u32 fg_hw_id)
-{
-	struct mtk_av1_film_grain_params *param;
-
-	if (fg_hw_id >= MAX_FG) {
-		FG_ERR("invalid hw id %d\n", fg_hw_id);
-		return NULL;
-	}
-
-	param = &fg_params[fg_hw_id];
-
-	FG_LOG_I("fg %d param base 0x%p\n",
-		fg_hw_id, param);
-
-	return param;
-}
-
-int disp_fg_set_dbg_level_enable(uint32_t level, uint32_t enable)
-{
-	if (enable)
-		fg_dbg_level |= (1 << level);
-	else
-		fg_dbg_level &= ~(1 << level);
-	FG_LOG_I("set dbg level %d enable %d 0x%X\n", level, enable,
-		   fg_dbg_level);
 	return 0;
 }
 
-void disp_fg_config(u32 fg_hw_id, struct mtk_av1_film_grain_params *fg_param)
+void disp_fg_force_bypass(u32 fg_hw_id, bool bypass)
 {
-	struct adl_src_tbl *adl_tbl = NULL;
-	struct mtk_av1_film_grain_params *param;
-	bool ret;
+	FG_FUNC();
+
+	fg_force_bypass = bypass;
+	fg_hal_bypass(fg_hw_id, bypass);
+}
+
+void disp_fg_config(u32 fg_hw_id, struct video_buffer_info *buf,
+		    struct mtk_disp_vdp_cap *vdp_cap)
+{
+	struct mtk_fg_vsc_info vsc_info;
 
 	if (fg_hw_id >= MAX_FG) {
 		FG_ERR("invalid hw id %d\n", fg_hw_id);
@@ -330,50 +291,26 @@ void disp_fg_config(u32 fg_hw_id, struct mtk_av1_film_grain_params *fg_param)
 
 	FG_FUNC();
 
-	adl_tbl = &fg_adl_tbl[fg_hw_id];
-	param = &fg_params[fg_hw_id];
-
-	if (fg_param) {
-		FG_LOG_D("apply %u seed %u update %u scale %u lag %u %u %u\n",
-			 fg_param->apply_grain,
-			 fg_param->grain_seed,
-			 fg_param->update_grain,
-			 fg_param->grain_scaling,
-			 fg_param->ar_coeff_lag,
-			 fg_param->ar_coeff_shift,
-			 fg_param->grain_scale_shift);
-
-		if (fg_param->update_grain)
-			memcpy(param, fg_param,
-			       sizeof(struct mtk_av1_film_grain_params));
-		else
-			param->grain_seed = fg_param->grain_seed;
-
-		if (fg_param->update_grain)
-			fg_dbg_dump_param(fg_hw_id);
-	}
-
-	ret = disp_fg_handler(fg_hw_id, param, adl_tbl);
-	FG_LOG_D("fg %d adl_tbl client %d used_size %d base %p\n",
-		fg_hw_id,
-		adl_tbl->client,
-		adl_tbl->fgrain.used_size,
-		adl_tbl->fgrain.p_data);
-
-	if (ret) {
-		disp_adl_cfg_client_en(adl_tbl->client, 1, 0);
-		disp_filmg_config_adl_table(adl_tbl);
-	}
-}
-
-void disp_fg_config_scale_info(u32 hw_id, struct video_scale_info *info)
-{
-	if (hw_id >= MAX_FG || !info) {
-		FG_ERR("invalid hw id %u or info is NULL\n", hw_id);
+	if (fg_force_bypass) {
+		fg_hal_bypass(fg_hw_id, true);
 		return;
 	}
 
-	disp_fg_update_scale_info(hw_id, info);
+	if (vdp_cap->need_resizer) {
+		vsc_info.crop_w = vdp_cap->crop.width;
+		vsc_info.crop_h = vdp_cap->crop.height;
+	} else {
+		vsc_info.crop_w = buf->crop.width;
+		vsc_info.crop_h = buf->crop.height;
+	}
+	vsc_info.format = buf->src_fmt;
+	vsc_info.pitch = buf->crop.pitch;
+	vsc_info.width = buf->tgt.width;
+	vsc_info.height = buf->tgt.height;
+	vsc_info.bit_depth = buf->is_10bit ? 10 : 8;
+
+	disp_fg_config_hal(fg_hw_id, buf, &vsc_info);
+
 }
 
 /***************** driver ************/

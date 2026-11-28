@@ -48,5 +48,5 @@ struct disp_fg_share_memory_info_t {
 	uint32_t log_level;
 };
 
-int fg_sec_get_params(struct mtk_disp_film_grain_md_t *fg_info);
+int fg_sec_get_params(struct mtk_vdp_film_grain_md_t *fg_info);
 #endif				/* __DISP_DOVI_SEC_H__ */

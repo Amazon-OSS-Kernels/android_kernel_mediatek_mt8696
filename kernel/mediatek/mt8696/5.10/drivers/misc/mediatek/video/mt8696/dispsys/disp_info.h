@@ -509,20 +509,24 @@ struct mtk_disp_dovi_md_t {
 struct mtk_disp_film_grain_md_t {
 	uint64_t pts;
 	uint32_t len;
+	uint32_t len_i;
 	bool svp;
 	uint32_t sec_handle;
 	void *addr;
 	int fd;
 	uint32_t offset;
+	uint32_t offset_i;
 };
 
-struct mtk_vdp_film_gain_md_t {
+struct mtk_vdp_film_grain_md_t {
 	uint64_t pts;
 	uint32_t len;
-	uint32_t len_from_tz;
+	uint32_t len_i;
+	uint32_t len_all;
 	bool svp;
 	uint32_t sec_handle;
-	uint32_t sec_handle_offset;
+	uint32_t offset;
+	uint32_t offset_i;
 	uint8_t buff[DOVI_MD_MAX_LEN];
 };
 
@@ -560,9 +564,9 @@ struct mtk_disp_hdr_md_info_t {
 	struct VID_PLA_HDR_METADATA_INFO_T hdr10_info;
 };
 
-
-#define AV1_MAX_GRAIN_POINT_CNT							16
-#define AV1_MAX_AR_COEFFS_CNT							25
+/* keep struct size align with decode */
+#define FG_GRAIN_POINT_MAX		16
+#define FG_AR_COEFFS_MAX		25
 
 struct mtk_av1_film_grain_params {
 	unsigned char apply_grain;
@@ -570,20 +574,20 @@ struct mtk_av1_film_grain_params {
 	unsigned char update_grain;
 	unsigned char film_grain_params_ref_idx;
 	unsigned char num_y_points;
-	unsigned char point_y_value[AV1_MAX_GRAIN_POINT_CNT];
-	unsigned char point_y_scaling[AV1_MAX_GRAIN_POINT_CNT];
+	unsigned char point_y_value[FG_GRAIN_POINT_MAX];
+	unsigned char point_y_scaling[FG_GRAIN_POINT_MAX];
 	unsigned char chroma_scaling_from_luma;
 	unsigned char num_cb_points;
-	unsigned char point_cb_value[AV1_MAX_GRAIN_POINT_CNT];
-	unsigned char point_cb_scaling[AV1_MAX_GRAIN_POINT_CNT];
+	unsigned char point_cb_value[FG_GRAIN_POINT_MAX];
+	unsigned char point_cb_scaling[FG_GRAIN_POINT_MAX];
 	unsigned char num_cr_points;
-	unsigned char point_cr_value[AV1_MAX_GRAIN_POINT_CNT];
-	unsigned char point_cr_scaling[AV1_MAX_GRAIN_POINT_CNT];
+	unsigned char point_cr_value[FG_GRAIN_POINT_MAX];
+	unsigned char point_cr_scaling[FG_GRAIN_POINT_MAX];
 	unsigned char grain_scaling;
 	unsigned char ar_coeff_lag;
-	int ar_coeffs_y[AV1_MAX_AR_COEFFS_CNT];
-	int ar_coeffs_cb[AV1_MAX_AR_COEFFS_CNT];
-	int ar_coeffs_cr[AV1_MAX_AR_COEFFS_CNT];
+	int ar_coeffs_y[FG_AR_COEFFS_MAX];
+	int ar_coeffs_cb[FG_AR_COEFFS_MAX];
+	int ar_coeffs_cr[FG_AR_COEFFS_MAX];
 	unsigned char ar_coeff_shift;
 	unsigned char grain_scale_shift;
 	unsigned short cb_mult;
@@ -708,13 +712,6 @@ struct mtk_disp_layer_info {
 	uint32_t display_id;
 	uint32_t supported_ui_num;
 	uint32_t supported_video_num;
-};
-
-struct video_scale_info {
-	uint32_t src_w;
-	uint32_t src_h;
-	uint32_t dst_w;
-	uint32_t dst_h;
 };
 
 #define MTK_DISP_IOW(num, dtype) _IOW('O', num, dtype)

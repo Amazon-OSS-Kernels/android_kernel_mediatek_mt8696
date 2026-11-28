@@ -283,11 +283,13 @@ struct compat_mtk_disp_dovi_md_s {
 struct compat_mtk_disp_film_grain_md_t {
 	uint64_t pts;
 	uint32_t len;
+	uint32_t len_i;
 	bool svp;
 	uint32_t sec_handle;
 	uint32_t addr;
 	int fd;
 	uint32_t offset;
+	uint32_t offset_i;
 };
 
 struct compat_mtk_disp_buffer {
@@ -427,6 +429,8 @@ void compat_assignment(struct mtk_disp_config *config,
 			compat_config->buffer_info[i].film_grain_info.pts;
 		config->buffer_info[i].film_grain_info.len =
 			compat_config->buffer_info[i].film_grain_info.len;
+		config->buffer_info[i].film_grain_info.len_i =
+			compat_config->buffer_info[i].film_grain_info.len_i;
 		config->buffer_info[i].film_grain_info.svp =
 			compat_config->buffer_info[i].film_grain_info.svp;
 		config->buffer_info[i].film_grain_info.sec_handle =
@@ -439,6 +443,8 @@ void compat_assignment(struct mtk_disp_config *config,
 			compat_config->buffer_info[i].film_grain_info.fd;
 		config->buffer_info[i].film_grain_info.offset =
 			compat_config->buffer_info[i].film_grain_info.offset;
+		config->buffer_info[i].film_grain_info.offset_i =
+			compat_config->buffer_info[i].film_grain_info.offset_i;
 
 		config->buffer_info[i].meta_data = (void *)((
 			long)(compat_config->buffer_info[i].meta_data &

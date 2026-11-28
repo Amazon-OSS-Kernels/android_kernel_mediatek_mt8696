@@ -22,6 +22,8 @@
 extern struct videoin_context_t videoin;
 
 #define VDOUT_IN_BASE		videoin.init_param.videoin_reg_base
+#define VIN_BYTE_1		1
+#define VIN_BYTE_2		2
 
 
 /**********************************************************************/
@@ -68,6 +70,12 @@ enum VIDEO_BIT_MODE {
 #define VIDEOIN_LOG_D(format...) pr_debug("[VIDEO-IN] "format)
 
 int videoin_hal_enable(bool en);
+void videoin_shadow(bool en);
+
+void videoin_set_address_range(uint16_t width, uint16_t height,
+	enum VIDEO_BIT_MODE bit_mode, enum VIDEOIN_YCbCr_FORMAT color_fmt);
+
+int videoin_hal_set_h_align(bool en);
 int videoin_hal_set_h(int h_active, int h_total, bool is_444,
 	int is_16_packet, enum VIDEO_BIT_MODE bit_mode);
 int videoin_hal_set_v(int v_active, enum VIDEOIN_YCbCr_FORMAT format);
@@ -82,6 +90,7 @@ int videoin_hal_set_bitmode(enum VIDEO_BIT_MODE mode, bool packet_16bit_en);
 int videoin_hal_clock(bool on);
 void videoin_hal_set_m4u_port(bool en);
 int videoin_hal_init(uintptr_t videoin_reg_base, uintptr_t larb4_reg_base);
-int videoin_idk_set(bool en, uint16_t height);
+//int videoin_idk_set(bool en, uint16_t height);
+int videoin_idk_set(bool en, uint16_t width, uint16_t height);
 int videoin_hal_fefifo_demode(bool en);
 #endif

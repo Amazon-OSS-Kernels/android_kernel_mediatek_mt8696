@@ -388,6 +388,13 @@ static void vdp_process_dbg_opt(const char *opt)
 		STR_CONVERT(&p, &allm_en, uint, goto Error);
 		force_decode_allm = allm_en;
 
+	} else if (strncmp(opt, "pause_frame:", 12) == 0) {
+		char *p = (char *)opt + 12;
+		unsigned int pause_frame = 0;
+
+		STR_CONVERT(&p, &pause_frame, uint, goto Error);
+		pause_frame_g = pause_frame;
+		DISP_LOG_I("pause_frame_g = %u\n", pause_frame_g);
 	}
 #ifdef DISP_QMS_SUPPORT
 	else if (strncmp(opt, "qms:", 4) == 0) {

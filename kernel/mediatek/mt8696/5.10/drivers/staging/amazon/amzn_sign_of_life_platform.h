@@ -62,6 +62,12 @@ static struct sign_of_life_reason_data lcr_data[] = {
 	{WARMBOOT_BY_KERNEL_WATCHDOG, "Warm Boot By Kernel Watchdog", "LCR_abnormal"},
 	/* Device reboot due kernel HW watchdog timeout */
 	{WARMBOOT_BY_HW_WATCHDOG, "Warm Boot By HW Watchdog", "LCR_abnormal"},
+	/* Device reboot due security reset */
+	{WARMBOOT_BY_SECURITY_RESET, "Warm Boot By Security Reset", "LCR_abnormal"},
+	/* Device reboot due scpsys operation timeout */
+	{WARMBOOT_BY_SCPSYS_TIMEOUT, "Warm Boot By SCPSYS timeout", "LCR_abnormal"},
+	/* Device reboot due debug reset */
+	{WARMBOOT_BY_DEBUG, "Warm Boot By debug", "LCR_abnormal"},
 	/* Device powerup into charger mode */
 	{LIFE_CYCLE_SMODE_WARM_BOOT_USB_CONNECTED, "Power Off Charging Mode", "LCR_normal"},
 	/* Device reboot into factory reset mode */

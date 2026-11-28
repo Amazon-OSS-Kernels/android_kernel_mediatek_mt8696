@@ -26,6 +26,9 @@ typedef enum {
 	COLDBOOT_BY_USB              = 0x104,
 	COLDBOOT_BY_POWER_KEY        = 0x105,
 	COLDBOOT_BY_POWER_SUPPLY     = 0x106,
+	WARMBOOT_BY_SCPSYS_TIMEOUT   = 0x107,
+	WARMBOOT_BY_DEBUG            = 0x108,
+	WARMBOOT_BY_SECURITY_RESET   = 0x109,
 	/* Device Shutdown Reason */
 	SHUTDOWN_BY_LONG_PWR_KEY_PRESS = 0x201,
 	SHUTDOWN_BY_SW                 = 0x202,

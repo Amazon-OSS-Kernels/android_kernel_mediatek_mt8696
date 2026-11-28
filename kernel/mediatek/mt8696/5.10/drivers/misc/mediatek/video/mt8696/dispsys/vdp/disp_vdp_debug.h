@@ -35,6 +35,7 @@ extern uint32_t set_src_fps;
 extern bool set_qms_en;
 extern bool vdp_en_mvrr_frac;
 #endif
+extern uint32_t pause_frame_g;
 
 #ifndef STR_CONVERT
 #define STR_CONVERT(p, val, base, action)                 \

@@ -4,11 +4,13 @@
 ccflags-y +=  -I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/dispsys/inc	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/dispsys/sync/      \
 							-I$(srctree)/drivers/misc/mediatek/mmp \
+							-I$(srctree)/drivers/misc/mediatek/sync \
 							-I$(srctree)/drivers/staging/android/ion \
 							-I$(srctree)/drivers/staging/android/ion/mtk \
 							-I$(srctree)/drivers/staging/android/uapi/ \
 							-I$(srctree)/arch/arm/mach-mt8580/include/mach/inc/ \
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/dispsys/	\
+							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/dispsys/vdp	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/videox/	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/dispsys/fefifo/	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_VIDEO_PLATFORM)/dispsys/disp_hal/fg	\
@@ -38,6 +40,10 @@ obj-y += disp_fg_if.o \
 	 disp_fg_pre_drv.o \
 	 disp_fg_pre_scale.o \
 	 disp_fg_debug.o \
-	 disp_fg_tz_client.o
+	 disp_fg_tz_client.o \
+	 disp_fg_common.o \
+	 disp_fg_drv_v2.o \
+	 disp_fg_tbl.o \
+	 disp_bitstream.o
 
 # EOF

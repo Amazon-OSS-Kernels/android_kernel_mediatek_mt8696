@@ -21,9 +21,9 @@
 #include "disp_hw_mgr.h"
 #include "disp_adl_if.h"
 #include "disp_fg_if.h"
-#include "fg_hal.h"
-#include "disp_info.h"
+#include "disp_fg_tbl.h"
 #include "disp_fg_drv.h"
+#include "disp_fg_common.h"
 #include "disp_fg_pre_drv.h"
 #include "disp_fg_pre_scale.h"
 
@@ -827,6 +827,18 @@ void disp_fg_pre_process_gns(struct mtk_av1_film_grain_params *params,
 	disp_fg_chroma_sw_scale(params, gns_info, params_hw_adl, gns_ar_info);
 }
 
+/* don't do scale */
+void disp_fg_pre_process_gns_only(struct mtk_av1_film_grain_params *params,
+				  struct fg_gns_basic_info *gns_info,
+				  struct fg_hw_adl_output *params_hw_adl,
+				  struct fg_gns_ar_block_info *gns_ar_info)
+{
+	FG_FUNC();
+
+	fg_luma_auto_reg_filter(params, gns_info, params_hw_adl);
+	fg_chroma_auto_reg_filter(params, gns_info, params_hw_adl);
+}
+
 void disp_fg_pre_process_ar_coeffs(struct fg_hw_reg_output *hw_reg)
 {
 	FG_FUNC();
@@ -971,7 +983,7 @@ void disp_fg_free_gns_ar_block(struct fg_gns_ar_block_info *gns_ar_info)
 }
 
 void disp_fg_update_gns_ar_block_info(struct fg_gns_basic_info *gns_info,
-				      struct video_scale_info *scale_info,
+				      struct mtk_fg_vsc_info *scale_info,
 				      struct fg_gns_ar_block_info *gns_ar_info)
 {
 	MS_U8 luma_ar_block_size_y = gns_info->luma_ar_block_size_y;
@@ -986,15 +998,15 @@ void disp_fg_update_gns_ar_block_info(struct fg_gns_basic_info *gns_info,
 	int scaled_chroma_ar_x = 0;
 	int scaled_chroma_ar_y = 0;
 
-	scaled_luma_ar_x = luma_ar_block_size_x * scale_info->dst_w /
-			   scale_info->src_w;
-	scaled_luma_ar_y = luma_ar_block_size_y * scale_info->dst_h /
-			   scale_info->src_h;
+	scaled_luma_ar_x = luma_ar_block_size_x * scale_info->width /
+			   scale_info->crop_w;
+	scaled_luma_ar_y = luma_ar_block_size_y * scale_info->height /
+			   scale_info->crop_h;
 
-	scaled_chroma_ar_x = chroma_ar_block_size_x * scale_info->dst_w /
-			     scale_info->src_w;
-	scaled_chroma_ar_y = chroma_ar_block_size_y * scale_info->dst_h /
-			     scale_info->src_h;
+	scaled_chroma_ar_x = chroma_ar_block_size_x * scale_info->width /
+			     scale_info->crop_w;
+	scaled_chroma_ar_y = chroma_ar_block_size_y * scale_info->height /
+			     scale_info->crop_h;
 
 	FG_FUNC();
 
@@ -1003,10 +1015,10 @@ void disp_fg_update_gns_ar_block_info(struct fg_gns_basic_info *gns_info,
 		 luma_ar_block_size_y,
 		 scaled_luma_ar_x,
 		 scaled_luma_ar_y,
-		 scale_info->src_w,
-		 scale_info->src_h,
-		 scale_info->dst_w,
-		 scale_info->dst_h);
+		 scale_info->crop_w,
+		 scale_info->crop_h,
+		 scale_info->width,
+		 scale_info->height);
 
 	FG_LOG_D("chroma ar block %ux%u -> scaled ar block %dx%d\n",
 		 chroma_ar_block_size_x,
