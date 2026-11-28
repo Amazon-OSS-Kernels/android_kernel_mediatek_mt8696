@@ -173,6 +173,7 @@ static const struct regname *get_all_regnames(void)
 	return clkdbg_ops->get_all_regnames();
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static const char * const *get_all_clk_names(void)
 {
 	if (clkdbg_ops == NULL || clkdbg_ops->get_all_clk_names == NULL)
@@ -180,6 +181,7 @@ static const char * const *get_all_clk_names(void)
 
 	return clkdbg_ops->get_all_clk_names();
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static const char * const *get_pwr_names(void)
 {
@@ -251,15 +253,18 @@ enum clkdbg_opt {
 
 static u32 clkdbg_flags;
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void set_clkdbg_flag(enum clkdbg_opt opt)
 {
 	clkdbg_flags |= BIT(opt);
 }
 
+
 static void clr_clkdbg_flag(enum clkdbg_opt opt)
 {
 	clkdbg_flags &= ~BIT(opt);
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static bool has_clkdbg_flag(enum clkdbg_opt opt)
 {
@@ -301,6 +306,7 @@ void print_fmeter_all(void)
 	proc_all_fclk_freq(print_fclk_freq, NULL);
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void seq_print_fclk_freq(const struct fmeter_clk *fclk,
 				u32 freq, void *data)
 {
@@ -315,6 +321,7 @@ static int seq_print_fmeter_all(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 typedef void (*fn_regname_proc)(const struct regname *rn, void *data);
 
@@ -343,6 +350,7 @@ void print_regs(void)
 	proc_all_regname(print_reg, NULL);
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void seq_print_reg(const struct regname *rn, void *data)
 {
 	struct seq_file *s = data;
@@ -378,6 +386,7 @@ static int clkdbg_dump_regs2(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static u32 read_spm_pwr_status(void)
 {
@@ -405,6 +414,7 @@ static bool clk_hw_pwr_is_on(struct clk_hw *c_hw,
 	return clk_hw_is_on(c_hw);
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static bool pvdck_pwr_is_on(struct provider_clk *pvdck, u32 spm_pwr_status)
 {
 	struct clk *c = pvdck->ck;
@@ -467,6 +477,7 @@ static int clkdbg_dump_state_all(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static const char *get_provider_name(struct device_node *node, u32 *cells)
 {
@@ -557,6 +568,7 @@ struct provider_clk *get_all_provider_clks(void)
 	return provider_clks;
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void dump_provider_clk(struct provider_clk *pvdck, struct seq_file *s)
 {
 	struct clk *c = pvdck->ck;
@@ -619,6 +631,7 @@ static int clkdbg_dump_muxes(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static void show_pwr_status(u32 spm_pwr_status)
 {
@@ -635,6 +648,7 @@ static void show_pwr_status(u32 spm_pwr_status)
 	}
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static int dump_pwr_status(u32 spm_pwr_status, struct seq_file *s)
 {
 	unsigned int i;
@@ -655,6 +669,7 @@ static int clkdbg_pwr_status(struct seq_file *s, void *v)
 {
 	return dump_pwr_status(read_spm_pwr_status(), s);
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static char last_cmd[128] = "null";
 
@@ -663,6 +678,7 @@ const char *get_last_cmd(void)
 	return last_cmd;
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static int clkop_int_ckname(int (*clkop)(struct clk *clk),
 			const char *clkop_name, const char *clk_name,
 			struct clk *ck, struct seq_file *s)
@@ -1305,6 +1321,7 @@ static int clkdbg_clr_flag(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 #if CLKDBG_PM_DOMAIN
 
@@ -1373,6 +1390,7 @@ out:
 	return pds;
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static struct platform_device *pdev_from_name(const char *name)
 {
 	struct generic_pm_domain **pds = get_all_genpd();
@@ -1418,6 +1436,7 @@ static struct generic_pm_domain *genpd_from_name(const char *name)
 
 	return NULL;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 struct genpd_dev_state {
 	struct device *dev;
@@ -1523,6 +1542,7 @@ static void show_genpd_state(struct genpd_state *pdst)
 	}
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void dump_genpd_state(struct genpd_state *pdst, struct seq_file *s)
 {
 	static const char * const gpd_status_name[] = {
@@ -1955,8 +1975,10 @@ static int clkdbg_unreg_pdrv(struct seq_file *s, void *v)
 	return 0;
 }
 
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 #endif /* CLKDBG_PM_DOMAIN */
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 void reg_pdrv(const char *pdname)
 {
 #if CLKDBG_PM_DOMAIN
@@ -1970,6 +1992,7 @@ void unreg_pdrv(const char *pdname)
 	unreg_pdev_drv(pdname, NULL);
 #endif
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 /*
  * Suspend / resume handler
@@ -1998,7 +2021,9 @@ struct save_point {
 
 static struct save_point save_point_1;
 static struct save_point save_point_2;
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static struct save_point save_point_3;
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static void save_pwr_status(u32 *spm_pwr_status)
 {
@@ -2042,6 +2067,7 @@ static void show_provider_clk_state(struct provider_clk_state *st)
 	mdelay(20);
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void dump_provider_clk_state(struct provider_clk_state *st,
 					struct seq_file *s)
 {
@@ -2058,6 +2084,7 @@ static void dump_provider_clk_state(struct provider_clk_state *st,
 		st->parent != NULL ?
 			clk_hw_get_name(__clk_get_hw(st->parent)) : "- ");
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static void show_save_point(struct save_point *sp)
 {
@@ -2088,6 +2115,7 @@ static void store_save_point(struct save_point *sp)
 		show_save_point(sp);
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static void dump_save_point(struct save_point *sp, struct seq_file *s)
 {
 	struct provider_clk_state *st = sp->clks_states;
@@ -2136,6 +2164,7 @@ static int clkdbg_dump_suspend_clks(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static int clkdbg_pm_event_handler(struct notifier_block *nb,
 					unsigned long event, void *ptr)
@@ -2193,6 +2222,7 @@ static int __init clkdbg_pm_init(void)
 }
 subsys_initcall(clkdbg_pm_init);
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static int clkdbg_suspend_ops_valid(suspend_state_t state)
 {
 	return state == PM_SUSPEND_MEM ? 1 : 0;
@@ -2239,6 +2269,7 @@ static int clkdbg_suspend_set_ops(struct seq_file *s, void *v)
 
 	return 0;
 }
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 static const struct cmd_fn *custom_cmds;
 
@@ -2247,6 +2278,7 @@ void set_custom_cmds(const struct cmd_fn *cmds)
 	custom_cmds = cmds;
 }
 
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 static int clkdbg_cmds(struct seq_file *s, void *v);
 
 static const struct cmd_fn common_cmds[] = {
@@ -2378,13 +2410,16 @@ static const struct file_operations clkdbg_fops = {
 	.llseek		= seq_lseek,
 	.release	= single_release,
 };
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 
 /*
- * init functions
+ * Initialize the clock debug interface and create a proc entry.
+ * Enabled only if CONFIG_MTK_CLKMGR_DEBUG is defined.
  */
 
 static int __init clkdbg_debug_init(void)
 {
+#ifdef CONFIG_MTK_CLKMGR_DEBUG
 	struct proc_dir_entry *entry;
 
 	entry = proc_create("clkdbg", 0644, NULL, &clkdbg_fops);
@@ -2392,7 +2427,7 @@ static int __init clkdbg_debug_init(void)
 		return -ENOMEM;
 
 	set_clkdbg_flag(CLKDBG_EN_SUSPEND_SAVE_3);
-
+#endif /* CONFIG_MTK_CLKMGR_DEBUG */
 	return 0;
 }
 module_init(clkdbg_debug_init);

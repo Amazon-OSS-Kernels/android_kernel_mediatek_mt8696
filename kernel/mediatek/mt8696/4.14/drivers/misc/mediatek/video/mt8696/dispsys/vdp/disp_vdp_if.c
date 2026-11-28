@@ -120,6 +120,8 @@ uint8_t idk_vdo_start[2];
 uint32_t vdp_not_mix = 3, vdp_not_display = 3;
 
 struct mtk_disp_vdp_cap vdp_scale_info[VIDEO_LAYER_MAX_COUNT];
+uint32_t pause_frame_g;
+uint32_t vdo_frame_g;
 
 bool is_hd_resolution(void)
 {
@@ -597,6 +599,7 @@ int disp_vdp_start(struct disp_hw_common_info *info, unsigned int layer_id)
 		return 0;
 	}
 
+	vdo_frame_g = 0;
 	vdp_hal_init(layer_id);
 	memcpy((void *)&disp_common_info, (const void *)info,
 	       sizeof(struct disp_hw_common_info));
@@ -737,6 +740,7 @@ int disp_vdp_stop(unsigned int layer_id)
 		disp_hw_mgr_dispsys_shadow_enable(false);
 	}
 
+	vdo_frame_g = 0;
 	mutex_unlock(&(layer_info->play_state_lock));
 
 	return VDP_OK;
@@ -1067,6 +1071,7 @@ static void disp_vdp_copy_film_grain_md(struct mtk_disp_buffer *config,
 					struct video_buffer_info *buf_info)
 {
 	int ret = 0;
+	uint32_t fg_len = 0;
 	struct disp_hw *vdp_drv = disp_vdp_get_drv();
 
 	buf_info->is_film_grain = config->is_film_grain;
@@ -1075,40 +1080,47 @@ static void disp_vdp_copy_film_grain_md(struct mtk_disp_buffer *config,
 
 	vdp_drv->drv_call(DISP_CMD_FG_START, &buf_info->layer_id);
 
-	vdp_printf(VDP_FG_LOG, "disp_fg offset %d len %d %d\n",
+	vdp_printf(VDP_FG_LOG,
+		   "disp_fg svp %d handle %u offset[%u %u] [%u %u] pts %llu\n",
+		   config->film_grain_info.svp,
+		   config->film_grain_info.sec_handle,
 		   config->film_grain_info.offset,
+		   config->film_grain_info.offset_i,
 		   config->film_grain_info.len,
-		   sizeof(struct mtk_av1_film_grain_params));
+		   config->film_grain_info.len_i,
+		   config->film_grain_info.pts);
 
 	buf_info->film_grain_info.pts = config->pts;
+	buf_info->film_grain_info.svp = config->film_grain_info.svp;
+	buf_info->film_grain_info.sec_handle =
+				config->film_grain_info.sec_handle;
 	buf_info->film_grain_info.len = config->film_grain_info.len;
-	if (!config->secruity_en) { /* normal display buffer */
-		if (config->film_grain_info.len >= DOVI_MD_MAX_LEN) {
-			DISP_LOG_E(
-				"film grain metadata size too long %d\n",
-				config->film_grain_info.len);
-		}
+	buf_info->film_grain_info.len_i = config->film_grain_info.len_i;
+	buf_info->film_grain_info.offset = config->film_grain_info.offset;
+	buf_info->film_grain_info.offset_i = config->film_grain_info.offset_i;
+	if (buf_info->film_grain_info.len_i != 0)
+		fg_len = config->film_grain_info.offset_i -
+			 config->film_grain_info.offset +
+			 config->film_grain_info.len_i;
+	else
+		fg_len = buf_info->film_grain_info.len;
 
+	buf_info->film_grain_info.len_all = fg_len;
+
+	if (fg_len >= DOVI_MD_MAX_LEN) {
+		DISP_LOG_E("film grain metadata size too long %d\n", fg_len);
+		return;
+	}
+
+	if (!config->secruity_en) { /* normal display buffer */
 		ret = copy_from_user(buf_info->film_grain_info.buff,
 				    (void __user *)(config->film_grain_info.addr +
-						     config->film_grain_info.offset),
-				    config->film_grain_info.len);
+				    config->film_grain_info.offset),
+				    fg_len);
 		if (ret) {
 			DISP_LOG_E("copy film grain metadata fail\n");
 			buf_info->film_grain_info.len = 0;
 		}
-	} else { /* secure display buffer */
-		struct mtk_disp_film_grain_md_t film_grain_info;
-
-		memcpy(&film_grain_info, &config->film_grain_info,
-		       sizeof(struct mtk_disp_film_grain_md_t));
-
-		/* get film grain info from tz */
-		fg_sec_get_params(&film_grain_info);
-
-		memcpy(buf_info->film_grain_info.buff,
-		       film_grain_info.addr,
-		       film_grain_info.len);
 	}
 }
 
@@ -1201,6 +1213,7 @@ int disp_vdp_config(struct mtk_disp_buffer *config,
 		return VDP_FAIL;
 	}
 
+	vdo_frame_g ++;
 	/* check buffer PTS and src/target window */
 	if (config->pts == video_layer[config->layer_id].last_pts &&
 	    !hdmi_resolution_changed &&
@@ -1214,6 +1227,16 @@ int disp_vdp_config(struct mtk_disp_buffer *config,
 				config->layer_id, config->pts,
 				config->fps);
 			return VDP_OK;
+		}
+	} else {
+		if (pause_frame_g) {
+			if (vdo_frame_g > pause_frame_g) {
+				DISP_LOG_I("%s pause at frame %u %u\n",
+					__func__,
+					pause_frame_g,
+					vdo_frame_g);
+				return VDP_OK;
+			}
 		}
 	}
 	if (config->pts < video_layer[config->layer_id].last_pts &&
@@ -1594,16 +1617,20 @@ int disp_vdp_config(struct mtk_disp_buffer *config,
 		}
 
 		if (dovi_md_info->svp) {
-			/* store rpu data into tz buffers, not transmit to dovi
-			 * process immediately
-			 */
-			disp_dovi_hdr_save_sec_rpu(buf_info->layer_id, dovi_info, dovi_md_info);
-			vdp_printf(
-				VDP_DOVI_LOG,
-				"dovi frm pts %lld rpu pts %lld len %d sec_handle 0x%x new sec_handle:%d\n",
-				config->pts, dovi_info->pts, dovi_info->len,
-				dovi_info->sec_handle,
-				dovi_md_info->sec_handle);
+			dovi_md_info->sec_handle = dovi_info->sec_handle;
+			dovi_md_info->sec_handle_offset = dovi_info->offset;
+			if ((dovi_info->keyfrm_len > dovi_info->len) &&
+				(dovi_info->keyfrm_len < DOVI_MD_MAX_LEN) &&
+				(dovi_info->keyfrm_len - dovi_info->len > RPU_DEPEND_LEN_MIN)) {
+				dovi_md_info->keyfrm_sec_handle_offset = dovi_info->keyfrm_offset;
+				dovi_md_info->keyfrm_len = dovi_info->keyfrm_len;
+
+			}
+			vdp_printf(VDP_DOVI_LOG,
+				"dovi frm pts %lld handle 0x%x %d 0x%x %d 0x%x\n",
+				config->pts, dovi_md_info->sec_handle,
+				dovi_info->len, dovi_info->offset,
+				dovi_info->keyfrm_len, dovi_info->keyfrm_offset);
 		} else {
 			vdp_printf(
 				VDP_DOVI_LOG,

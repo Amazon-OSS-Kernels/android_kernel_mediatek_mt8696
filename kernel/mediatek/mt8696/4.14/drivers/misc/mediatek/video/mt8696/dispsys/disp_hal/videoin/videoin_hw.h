@@ -47,14 +47,29 @@
 #define VIDEO_IN_H_CNTEND		0x38
 #define VIDEO_IN_H_BACKUP		0x3c
 #define VIDEO_IN_REQ_CTRL		0x7c
+	#define VIDEO_IN_SHADOW_EN	(0x1 << 28)
+	#define VIDEO_IN_SHADOW_DIS	(0x2 << 28)
+	#define VIDEO_IN_SHADOW_MODE	(0x3 << 28)
+	#define VIDEO_IN_REQ_CTRL_REGSET_2004	0x230e2004
+	#define VIDEO_IN_REQ_CTRL_REGSET_0801	0x230e0801
+	#define VIDEO_IN_REQ_CTRL_MASK	0xffffffff
 #define VIDEO_IN_REQ_OUT		0x80
 	#define VIDEO_IN_IDX_MODE	(0x1 << 31)
 	#define VIDEO_IN_EXT_FILED	(0x1 << 30)
 	#define VIDEO_IN_ACT_SEL	(0x1 << 29)
 	#define VIDEO_IN_END_SEL	(0x1 << 28)
+	#define VIDEO_IN_IRQ_MODE	(0x3 << 24)
 #define VIDEO_IN_C2_ACTIVE		0xd0
 #define VIDEO_IN_CR_ADDR		0xd4
-
+#define VIDEO_IN_DR_PROTECT1		0x58
+	#define VIDEO_IN_PROTECT1_EN	(0x1 << 30)
+	#define VIDEO_IN_PROTECT1_T	(0xfffffff << 0)
+#define VIDEO_IN_DR_PROTECT3		0x84
+	#define VIDEO_IN_PROTECT3_EN	(0x1 << 31)
+	#define VIDEO_IN_PROTECT3_T	(0xfffffff << 0)
+#define VIDEO_IN_DR_PROTECT5		0xc8
+	#define VIDEO_IN_PROTECT5_EN	(0x1 << 31)
+	#define VIDEO_IN_PROTECT5_T	(0xfffffff << 0)
 #endif
 
 

@@ -30,6 +30,7 @@ extern uint32_t vdp_disp_test;
 extern bool force_dsd_off;
 extern bool enable_frame_drop_log;
 extern uint32_t dovi_w_drop;
+extern uint32_t pause_frame_g;
 
 #ifndef STR_CONVERT
 #define STR_CONVERT(p, val, base, action)                 \

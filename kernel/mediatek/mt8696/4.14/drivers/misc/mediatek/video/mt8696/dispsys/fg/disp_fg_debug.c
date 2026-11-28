@@ -16,12 +16,12 @@
 #include "disp_adl_if.h"
 #include "disp_fg_debug.h"
 #include "disp_fg_if.h"
-#include "disp_fg_drv.h"
-#include "fg_hal.h"
+#include "disp_fg_common.h"
+#include "disp_bitstream.h"
 
 static struct dentry *fg_debugfs;
 static int fg_debug_inited;
-static bool fg_dump_param_enable;
+static struct mtk_fg_debug_info g_db_info;
 
 static char FG_STR_HELP[] =
 	"USAGE:\n"
@@ -30,6 +30,7 @@ static char FG_STR_HELP[] =
 	"       fg_en:enable                fg_en:0/1\n";
 
 /* raw data + \n */
+static char *fg_dbg_buf;
 static char fg_cmd_buf[512];
 
 struct mtk_av1_film_grain_params fg_param = {
@@ -244,78 +245,305 @@ struct mtk_av1_film_grain_params fg_param_t0009 = {
 	.clip_to_restricted_range = 0,
 };
 
-static void fg_dump_param(u32 hw_id)
+static u32 fg_alloc_dbg_buf(void)
 {
-	struct mtk_av1_film_grain_params *param;
+	/* raw data 13358 * 2
+	 * line count 1287 * 4
+	 * \n 1287
+	 */
+	u32 buf_size = 2 * FILMG_SRC_LEN + 8 * FILMG_MAX_CMD_LEN;
+
+	if (!fg_dbg_buf) {
+		fg_dbg_buf = kzalloc(buf_size, GFP_KERNEL);
+		FG_LOG_I("alloc buf 0x%p size %d\n", fg_dbg_buf, buf_size);
+	}
+
+	return buf_size;
+}
+
+static void fg_free_dbg_buf(void)
+{
+	if (fg_dbg_buf) {
+		FG_LOG_I("free buf 0x%p\n", fg_dbg_buf);
+		kfree(fg_dbg_buf);
+		fg_dbg_buf = NULL;
+	}
+}
+
+static u32 fg_dump_lut(u8 *dbg_buf,
+		       u8 *p_data,
+		       u32 buf_size,
+		       u32 fg_idx)
+{
+	u32 idx = fg_idx;
+	u8 tmp_buf[50];
+	u32 tmp_buf_size = sizeof(tmp_buf);
+	u32 line = 0;
+	s32 tmp_idx = 0, tmp_len = 0;
+
+	FG_LOG_I("fg lut\n");
+
+	memset(tmp_buf, 0, tmp_buf_size);
+	for (idx = 0; (idx < FG_TBL_LUT_SIZE) && (buf_size >= tmp_idx); idx += 3, line++) {
+		tmp_len = snprintf(tmp_buf, tmp_buf_size,
+			"[%04d] %02X%02X%02X\n",
+			line,
+			p_data[idx + 2],
+			p_data[idx + 1],
+			p_data[idx + 0]);
+		if (tmp_len < 0 || tmp_len >= tmp_buf_size)
+			break;
+		tmp_idx += snprintf(dbg_buf + tmp_idx, buf_size - tmp_idx, "%s", tmp_buf);
+		if (tmp_idx  < 0 || tmp_idx >= buf_size)
+			break;
+		pr_info("[%06d] [%02d] %s", tmp_idx, tmp_len, tmp_buf);
+	}
+
+	return idx;
+}
+
+static u32 fg_dump_y_nosie(u8 *dbg_buf,
+			u8 *p_data,
+			u32 buf_size,
+			u32 fg_idx)
+{
+	u32 idx = fg_idx, idy = 0;
+	u8 tmp_buf[50];
+	u32 tmp_buf_size = sizeof(tmp_buf);
+	u32 line = 0;
+	s32 tmp_idx = 0, tmp_len = 0;
+
+	FG_LOG_I("fg y noise\n");
+	memset(tmp_buf, 0, tmp_buf_size);
+	for (; (idx < FG_TBL_C_GNS_OFFSET) && (buf_size >= tmp_idx); idx += FILMG_YN_CMD, line++) {
+		tmp_len = 0;
+		for (idy = 0; idy < FILMG_YN_CMD; idy++) {
+			tmp_len += snprintf(tmp_buf + tmp_len,
+					    tmp_buf_size - tmp_len,
+					    "%02X",
+					    p_data[idx + FILMG_YN_CMD - 1 - idy]);
+			if (tmp_len < 0 || tmp_len >= tmp_buf_size)
+				break;
+		}
+		tmp_idx += snprintf(dbg_buf + tmp_idx,
+				    buf_size - tmp_idx,
+				    "[%04d] %s\n",
+				    line,
+				    tmp_buf);
+		if (tmp_idx  < 0 || tmp_idx >= buf_size)
+			break;
+		pr_info("[%06d] [%02d] %s", tmp_idx, tmp_len, tmp_buf);
+	}
+
+	return idx;
+}
+
+static u32 fg_dump_c_noise(u8 *dbg_buf,
+			    u8 *p_data,
+			    u32 buf_size,
+			    u32 fg_idx)
+{
+	u32 idx = fg_idx, idy = 0;
+	u8 tmp_buf[50];
+	u32 tmp_buf_size = sizeof(tmp_buf);
+	u32 line = 0;
+	s32 tmp_idx = 0, tmp_len = 0;
+
+	FG_LOG_I("fg cbcr noise\n");
+	memset(tmp_buf, 0, tmp_buf_size);
+	for (; (idx < FILMG_SRC_LEN) && (buf_size >= tmp_idx); idx += FILMG_CBCRN_CMD, line++) {
+		tmp_len = 0;
+		for (idy = 0; idy < FILMG_CBCRN_CMD; idy++) {
+			tmp_len += snprintf(tmp_buf + tmp_len,
+					    tmp_buf_size - tmp_len,
+					    "%02X",
+					    p_data[idx + FILMG_CBCRN_CMD - 1 - idy]);
+			if (tmp_len < 0 || tmp_len >= tmp_buf_size)
+				break;
+		}
+		tmp_idx += snprintf(dbg_buf + tmp_idx,
+				    buf_size - tmp_idx,
+				    "[%04d] %s\n",
+				    line,
+				    tmp_buf);
+		if (tmp_idx  < 0 || tmp_idx >= buf_size)
+			break;
+		pr_info("[%06d] [%02d] %s", tmp_idx, tmp_len, tmp_buf);
+	}
+
+	return idx;
+}
+
+static void fg_dump_adl_table(u32 hw_id)
+{
+	u8 *p_data;
+
+	u8 *dbg_buf;
+	u32 buf_size;
+
 	u32 idx = 0;
 
-	param = disp_fg_get_param(hw_id);
-	if (!param) {
+	buf_size = fg_alloc_dbg_buf();
+
+	dbg_buf = fg_dbg_buf;
+	if (!dbg_buf) {
+		FG_ERR("debug buf alloc fail!!!\n");
+		return;
+	}
+
+	p_data = disp_fg_get_adl_tbl(hw_id);
+	if (!p_data) {
 		FG_ERR("dal table is null!!!\n");
+		return;
+	}
+
+	FG_LOG_I("dbg_buf 0x%p size %d 0x%p\n", dbg_buf, buf_size, dbg_buf + buf_size);
+
+	idx = fg_dump_lut(dbg_buf, p_data, buf_size, 0);
+
+	idx = fg_dump_y_nosie(dbg_buf, p_data, buf_size, idx);
+
+	idx = fg_dump_c_noise(dbg_buf, p_data, buf_size, idx);
+
+	FG_LOG_I("dump adl table done idx %d\n", idx);
+
+}
+
+void fg_dbg_dump_param(struct mtk_av1_film_grain_params *param)
+{
+	u32 idx = 0;
+
+	if (!param) {
+		FG_ERR("fg param is null!!!\n");
 		return;
 	}
 
 	FG_LOG_I("dump av1 film grain param\n");
 
-	pr_info("apply_grain %d\n", param->apply_grain);
-	pr_info("grain_seed %d\n", param->grain_seed);
-	pr_info("update_grain %d\n", param->update_grain);
+	pr_info("apply_grain %d-[%x]\n",
+		param->apply_grain, param->apply_grain);
+	pr_info("grain_seed %d-[%x]\n",
+		param->grain_seed, param->grain_seed);
+	pr_info("update_grain %d-[%x]\n",
+		param->update_grain, param->update_grain);
 
-	pr_info("num_y_points %d\n", param->num_y_points);
+	pr_info("num_y_points %d-[%x]\n",
+		param->num_y_points,
+		param->num_y_points);
 	pr_info("point_y_value | point_y_scaling\n");
 	for (idx = 0; idx < param->num_y_points; idx++)
-		pr_info("%d	%d\n",
+		pr_info("%d-[%x] %d-[%x]\n",
 			param->point_y_value[idx],
+			param->point_y_value[idx],
+			param->point_y_scaling[idx],
 			param->point_y_scaling[idx]);
 
-	pr_info("chroma_scaling_from_luma %d\n", param->chroma_scaling_from_luma);
+	pr_info("chroma_scaling_from_luma %d-[%x]\n",
+		param->chroma_scaling_from_luma,
+		param->chroma_scaling_from_luma);
 
-	pr_info("num_cb_points %d\n", param->num_cb_points);
+	pr_info("num_cb_points %d-[%x]\n",
+		param->num_cb_points, param->num_cb_points);
 	pr_info("point_cb_value | point_cb_scaling\n");
 	for (idx = 0; idx < param->num_cb_points; idx++)
-		pr_info("%d	%d\n",
+		pr_info("%d-[%x] %d-[%x]\n",
 			param->point_cb_value[idx],
+			param->point_cb_value[idx],
+			param->point_cb_scaling[idx],
 			param->point_cb_scaling[idx]);
 
-	pr_info("num_cr_points %d\n", param->num_cr_points);
-	pr_info("num_cr_points | point_cr_scaling\n");
+	pr_info("num_cr_points %d-[%x]\n",
+		param->num_cr_points, param->num_cr_points);
+	pr_info("num_cr_value | point_cr_scaling\n");
 	for (idx = 0; idx < param->num_cr_points; idx++)
-		pr_info("%d	%d\n",
+		pr_info("%d-[%x] %d-[%x]\n",
 			param->point_cr_value[idx],
+			param->point_cr_value[idx],
+			param->point_cr_scaling[idx],
 			param->point_cr_scaling[idx]);
 
-	pr_info("grain_scaling %d\n", param->grain_scaling);
-	pr_info("ar_coeff_lag %d\n", param->ar_coeff_lag);
+	pr_info("grain_scaling %d-[%x]\n",
+		param->grain_scaling, param->grain_scaling);
+	pr_info("ar_coeff_lag %d-[%x]\n",
+		param->ar_coeff_lag, param->ar_coeff_lag);
 
 	pr_info("ar_coeffs_y | ar_coeffs_cb | ar_coeffs_cr\n");
-	for (idx = 0; idx < AV1_MAX_AR_COEFFS_CNT; idx++)
-		pr_info("%d	%d	%d\n",
+	for (idx = 0; idx < FG_AR_COEFFS_MAX; idx++)
+		pr_info("%d-[%x] %d-[%x] %d-[%x]\n",
+			param->ar_coeffs_y[idx],
 			param->ar_coeffs_y[idx],
 			param->ar_coeffs_cb[idx],
+			param->ar_coeffs_cb[idx],
+			param->ar_coeffs_cr[idx],
 			param->ar_coeffs_cr[idx]);
 
-	pr_info("ar_coeff_shift %d\n", param->ar_coeff_shift);
-	pr_info("grain_scale_shift %d\n", param->grain_scale_shift);
-	pr_info("cb_mult %d cb_luma_mult %d cb_offset %d\n",
+	pr_info("ar_coeff_shift %d-[%x]\n",
+		param->ar_coeff_shift, param->ar_coeff_shift);
+	pr_info("grain_scale_shift %d-[%x]\n",
+		param->grain_scale_shift, param->grain_scale_shift);
+	pr_info("cb_mult %hhd-[%x] cb_luma_mult %hhd-[%x] cb_offset %hd-[%x]\n",
+		param->cb_mult,
 		param->cb_mult,
 		param->cb_luma_mult,
+		param->cb_luma_mult,
+		param->cb_offset,
 		param->cb_offset);
-	pr_info("cr_mult %d cr_luma_mult %d cr_offset %d\n",
+	pr_info("cr_mult %hhd-[%x] cr_luma_mult %hhd-[%x] cr_offset %hd-[%x]\n",
+		param->cr_mult,
 		param->cr_mult,
 		param->cr_luma_mult,
+		param->cr_luma_mult,
+		param->cr_offset,
 		param->cr_offset);
 
-	pr_info("overlap_flag %d clip_to_restricted_range %d\n",
+	pr_info("overlap_flag %d-[%x] clip_to_restricted_range %d-[%x]\n",
 		param->overlap_flag,
+		param->overlap_flag,
+		param->clip_to_restricted_range,
 		param->clip_to_restricted_range);
 }
 
-void fg_dbg_dump_param(u32 hw_id)
+bool fg_dbg_dump_param_state(void)
 {
-	if (!fg_dump_param_enable)
+	return g_db_info.dump_para;
+}
+
+bool fg_dbg_get_table(void)
+{
+	return g_db_info.dump_table;
+}
+
+int fg_dbg_get_select(void)
+{
+	if (g_db_info.debug_en)
+		return g_db_info.force_select;
+	else
+		return 0;
+}
+
+void fg_dbg_dump_meta(struct mtk_vdp_film_grain_md_t *fg_md)
+{
+	struct bit_render bit_r;
+	char *fg_data = NULL;
+	int i = 0;
+
+	if (!g_db_info.dump_meta)
 		return;
 
-	fg_dump_param(hw_id);
+	if (!fg_md)
+		return;
+
+	init_bit_operations(&bit_r, fg_md->buff, fg_md->len);
+	fg_data = kzalloc((size_t)fg_md->len, GFP_KERNEL);
+	if (fg_data) {
+		for (i = 0; i < fg_md->len; i++)
+			fg_data[i] = read_byte(&bit_r);
+		for (i = 0; i < fg_md->len; i += 16)
+			pr_info("FG_MD 0x%4.4x: %16ph\n",
+				i, fg_data + i);
+
+		kfree(fg_data);
+	}
 }
 
 static void fg_process_dbg_opt(const char *opt)
@@ -333,15 +561,15 @@ static void fg_process_dbg_opt(const char *opt)
 		else if (enable == 2)
 			param = &fg_param_t0009;
 
-		disp_fg_config(0, param);
-	} else if (strncmp(opt, "dump_param:", 11) == 0) {
-		char *p = (char *)opt + 11;
+		// disp_fg_config(0, param);
+	} else if (strncmp(opt, "dump_tbl:", 9) == 0) {
+		char *p = (char *)opt + 9;
 		u32 hw_id = 0;
 
 		FG_STR_CONVERT(&p, &hw_id, uint, goto Error);
 		FG_LOG_I("dump fg %d table\n", hw_id);
 
-		fg_dump_param(hw_id);
+		fg_dump_adl_table(hw_id);
 	} else if (strncmp(opt, "force_bypass:", 13) == 0) {
 		char *p = (char *)opt + 13;
 		u32 hw_id = 0;
@@ -355,13 +583,11 @@ static void fg_process_dbg_opt(const char *opt)
 	} else if (strncmp(opt, "dbg_lvl:", 8) == 0) {
 		char *p = (char *)opt + 8;
 		u32 level = 0;
-		u32 enable = 0;
 
 		FG_STR_CONVERT(&p, &level, uint, goto Error);
-		FG_STR_CONVERT(&p, &enable, uint, goto Error);
-		FG_LOG_I("set fg debug level %d enable %d\n", level, enable);
+		FG_LOG_I("set fg debug level %d\n", level);
 
-		disp_fg_set_dbg_level_enable(level, enable);
+		disp_fg_set_dbg_level_enable(level);
 	} else if (strncmp(opt, "status", 6) == 0) {
 		FG_LOG_I("get fg status\n");
 
@@ -403,8 +629,35 @@ static void fg_process_dbg_opt(const char *opt)
 		FG_STR_CONVERT(&p, &dump_en, uint, goto Error);
 		FG_LOG_I("dump param enable %d\n", dump_en);
 
-		fg_dump_param_enable = dump_en ? true : false;
-	}  else {
+		g_db_info.dump_para = dump_en ? true : false;
+	} else if (strncmp(opt, "dump_meta:", 10) == 0) {
+		char *p = (char *)opt + 10;
+		u32 dump_md = 0;
+
+		FG_STR_CONVERT(&p, &dump_md, uint, goto Error);
+		FG_LOG_I("dump meta enable %d\n", dump_md);
+
+		g_db_info.dump_meta = dump_md ? true : false;
+	} else if (strncmp(opt, "dump_table:", 11) == 0) {
+		char *p = (char *)opt + 11;
+		u32 dump_table = 0;
+
+		FG_STR_CONVERT(&p, &dump_table, uint, goto Error);
+		FG_LOG_I("dump raw table %d\n", dump_table);
+
+		g_db_info.dump_table = dump_table ? true : false;
+	} else if (strncmp(opt, "force_select:", 13) == 0) {
+		char *p = (char *)opt + 13;
+		u32 debug_en = 0;
+		u32 force_select = 0;
+
+		FG_STR_CONVERT(&p, &debug_en, uint, goto Error);
+		FG_STR_CONVERT(&p, &force_select, uint, goto Error);
+		g_db_info.debug_en = debug_en ? true : false;
+		g_db_info.force_select = force_select;
+		FG_LOG_I("force select enable[%u %u]\n",
+			 debug_en, force_select);
+	} else {
 		FG_LOG_I(
 			"parse command error!\n%s\n\n%s sizeof(FG_STR_HELP) %d\n",
 			opt, FG_STR_HELP, (uint32_t)sizeof(FG_STR_HELP));
@@ -448,11 +701,24 @@ static int fg_debug_open(struct inode *inode, struct file *file)
 static ssize_t fg_debug_read(struct file *file, char __user *ubuf,
 			      size_t count, loff_t *ppos)
 {
+	ssize_t read_size = 0;
 
-	FG_LOG_I("start count %d\n", count);
+	FG_LOG_I("start count %zu\n", count);
 
-	return simple_read_from_buffer(ubuf, count, ppos, FG_STR_HELP,
-				       strlen(FG_STR_HELP));
+	if (fg_dbg_buf && strlen(fg_dbg_buf)) {
+		read_size = simple_read_from_buffer(ubuf, count, ppos, fg_dbg_buf,
+						strlen(fg_dbg_buf));
+
+		FG_LOG_I("start strlen %zu read_size %zd\n", strlen(fg_dbg_buf), read_size);
+
+		if (read_size == 0)
+			fg_free_dbg_buf();
+	} else {
+		read_size = simple_read_from_buffer(ubuf, count, ppos, FG_STR_HELP,
+					       strlen(FG_STR_HELP));
+	}
+
+	return read_size;
 }
 
 static ssize_t fg_debug_write(struct file *file, const char __user *ubuf,

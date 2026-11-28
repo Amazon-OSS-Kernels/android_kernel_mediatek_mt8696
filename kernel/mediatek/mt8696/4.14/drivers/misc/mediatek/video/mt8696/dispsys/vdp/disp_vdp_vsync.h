@@ -76,8 +76,10 @@ enum WAKE_UP_TYPE {
 	WAKEUP_ALL,
 	WAKEUP_UNKNOWN,
 };
-extern void disp_fg_config(u32 fg_hw_id, struct mtk_av1_film_grain_params *fg_param);
-extern void disp_fg_config_scale_info(u32 hw_id, struct video_scale_info *info);
+
+void disp_fg_config(u32 fg_hw_id, struct video_buffer_info *buf,
+		    struct mtk_disp_vdp_cap *vdp_cap);
+
 void vdp_vsync_init(void);
 void vdp_wakeup_routine(enum WAKE_UP_TYPE type);
 void vdp_isr(void);

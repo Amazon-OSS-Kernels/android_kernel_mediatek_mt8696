@@ -37,9 +37,24 @@ void fg_debug_exit(void);
 	} while (0)
 #endif
 
+struct mtk_fg_debug_info {
+	bool debug_en;
+	bool dump_para;
+	bool dump_meta;
+	bool dump_table;
+	/* for afgs1 max set is 8 (num 1~9) */
+	u32 force_select;
+	u32 reserved;
+};
+
 enum fg_hw_id;
 
 extern void fg_sec_status(void);
 extern void fg_hal_reg_dump(enum fg_hw_id hw_id, u32 len);
 void fg_hal_reg_write(u32 addr, u32 val);
+bool fg_dbg_dump_param_state(void);
+void fg_dbg_dump_param(struct mtk_av1_film_grain_params *param);
+int fg_dbg_get_select(void);
+void fg_dbg_dump_meta(struct mtk_vdp_film_grain_md_t *fg_md);
+bool fg_dbg_get_table(void);
 #endif /* __DISP_VDP_DEBUG_H__ */

@@ -284,7 +284,7 @@ struct video_buffer_info {
 	struct mtk_disp_hdr_md_info_t hdr_info;
 
 	bool is_film_grain;
-	struct mtk_vdp_film_gain_md_t film_grain_info;
+	struct mtk_vdp_film_grain_md_t film_grain_info;
 
 	/* video buffer Addr offset
 	 ** baseAddr is converted from ion fd / secure Handle.
@@ -439,5 +439,5 @@ extern uint32_t idk_gfx_en;
 extern uint32_t idk_vdo_pts[2];
 extern unsigned int g_dovi_efuse;
 
-extern int fg_sec_get_params(struct mtk_disp_film_grain_md_t *fg_info);
+extern int fg_sec_get_params(struct mtk_vdp_film_grain_md_t *fg_info);
 #endif

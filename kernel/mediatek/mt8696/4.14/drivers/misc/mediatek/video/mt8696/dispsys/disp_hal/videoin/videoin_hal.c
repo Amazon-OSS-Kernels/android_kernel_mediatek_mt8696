@@ -18,7 +18,7 @@
 struct videoin_context_t videoin;
 
 //for dovi idk
-int videoin_idk_set(bool en, uint16_t height)
+int videoin_idk_set(bool en, uint16_t width, uint16_t height)
 {
 	if (en) {
 		vWriteVIDEOINMsk(0x4, (0x1 << 5), (0x1 << 5));
@@ -28,32 +28,91 @@ int videoin_idk_set(bool en, uint16_t height)
 		vWriteVIDEOINMsk(VIDEO_IN_LINE, (0x1 << 13), (0x1 << 13));
 		//vWriteVIDEOIN(VIDEO_IN_H_PKCNT, 0x100c1);
 		if (height == 480) {
-			vWriteVIDEOIN(VIDEO_IN_H_PKCNT, 0x1007A);
+			// vWriteVIDEOIN(VIDEO_IN_H_PKCNT, 0x1007A);
 			vWriteVIDEOINMsk(0x28, 0x2D00359, 0xffffffff);
 			vWriteVIDEOINMsk(0x58, 0x0, 0xffffffff);
 		} else {
-			vWriteVIDEOIN(VIDEO_IN_H_PKCNT, 0x100C9);
+			// vWriteVIDEOIN(VIDEO_IN_H_PKCNT, 0x100C9);
 			vWriteVIDEOINMsk(0x28, 0x89808CA, 0xffffffff);
 			vWriteVIDEOINMsk(0x58, 0x0007e900, 0xffffffff);
 		}
 		vWriteVIDEOINMsk(VIDEO_IN_INPUT_CTRL,
 			(0x401 << 16), (0xffff << 16));
 		//vWriteVIDEOINMsk(VIDEO_IN_REQ_CTRL, 0x04, 0xff);
-		vWriteVIDEOINMsk(VIDEO_IN_REQ_CTRL, 0x230e2004, 0xffffffff);
+		if (width >= 720)
+			vWriteVIDEOINMsk(VIDEO_IN_REQ_CTRL,
+				VIDEO_IN_REQ_CTRL_REGSET_2004, VIDEO_IN_REQ_CTRL_MASK);
+		else
+			vWriteVIDEOINMsk(VIDEO_IN_REQ_CTRL,
+				VIDEO_IN_REQ_CTRL_REGSET_0801, VIDEO_IN_REQ_CTRL_MASK);
 	}
 	return 0;
+}
+
+void videoin_shadow(bool en)
+{
+	if (en)
+		vWriteVIDEOINMsk(VIDEO_IN_REQ_CTRL, VIDEO_IN_SHADOW_EN,
+			VIDEO_IN_SHADOW_MODE);
+	else
+		vWriteVIDEOINMsk(VIDEO_IN_REQ_CTRL, VIDEO_IN_SHADOW_DIS,
+			VIDEO_IN_SHADOW_MODE);
 }
 
 int videoin_hal_enable(bool en)
 {
 	if (en) {
-		videoin_hal_clock(true);
+		//videoin_hal_clock(true);
 		vWriteVIDEOINMsk(VIDEO_IN_CONFIG, 0x401D, 0xffff);
 	} else {
 		vWriteVIDEOINMsk(VIDEO_IN_CONFIG, 0x401C, 0xffff);
-		videoin_hal_clock(false);
+		//videoin_hal_clock(false);
 	}
 	/* vWriteVIDEOINMsk(VIDEO_IN_CONFIG, en, CONFIG_ON); */
+	return 0;
+}
+
+void videoin_set_address_range(uint16_t width, uint16_t height,
+	enum VIDEO_BIT_MODE bit_mode, enum VIDEOIN_YCbCr_FORMAT color_fmt)
+{
+	uint32_t vin_buf_y_size = 0;
+	uint32_t vin_buf_cb_size = 0;
+	uint32_t vin_buf_cr_size = 0;
+
+	vin_buf_y_size = width * height;
+	vin_buf_y_size *= ((bit_mode == VIDEOIN_BITMODE_8) ? VIN_BYTE_1 : VIN_BYTE_2);
+
+	if (color_fmt == VIDEOIN_FORMAT_422)
+		vin_buf_cb_size = vin_buf_y_size;
+	else if (color_fmt == VIDEOIN_FORMAT_420)
+		vin_buf_cb_size = vin_buf_y_size / VIN_BYTE_2;
+	else {
+		vin_buf_cb_size = vin_buf_y_size;
+		vin_buf_cr_size = vin_buf_y_size;
+	}
+	vWriteVIDEOINMsk(VIDEO_IN_DR_PROTECT1, vin_buf_y_size,
+		VIDEO_IN_PROTECT1_T);
+	vWriteVIDEOINMsk(VIDEO_IN_DR_PROTECT1, VIDEO_IN_PROTECT1_EN,
+		VIDEO_IN_PROTECT1_EN);
+	vWriteVIDEOINMsk(VIDEO_IN_DR_PROTECT3, vin_buf_cb_size,
+		VIDEO_IN_PROTECT3_T);
+	vWriteVIDEOINMsk(VIDEO_IN_DR_PROTECT3, VIDEO_IN_PROTECT3_EN,
+		VIDEO_IN_PROTECT3_EN);
+	if (color_fmt == VIDEOIN_FORMAT_444) {
+		vWriteVIDEOINMsk(VIDEO_IN_DR_PROTECT5, vin_buf_cr_size,
+			VIDEO_IN_PROTECT5_T);
+		vWriteVIDEOINMsk(VIDEO_IN_DR_PROTECT5, VIDEO_IN_PROTECT5_EN,
+			VIDEO_IN_PROTECT5_EN);
+	}
+}
+
+int videoin_hal_set_h_align(bool en)
+{
+	if (en)
+		vWriteVIDEOINMsk(VIDEO_IN_H_BACKUP, 1 << 15, 1 << 15);
+	else
+		vWriteVIDEOINMsk(VIDEO_IN_H_BACKUP, 0 << 15, 1 << 15);
+
 	return 0;
 }
 
@@ -113,15 +172,21 @@ int videoin_hal_set_color_format(enum VIDEOIN_YCbCr_FORMAT format)
 		vWriteVIDEOINMsk(VIDEO_IN_INPUT_CTRL, VIDEO_IN_444_MODE,
 			VIDEO_IN_444_MODE);
 		vWriteVIDEOINMsk(VIDEO_IN_LINE, 0, C2_ENABLE);
+		// all yv write done irq
+		vWriteVIDEOINMsk(VIDEO_IN_REQ_OUT, 1 << 24, VIDEO_IN_IRQ_MODE);
 	} else if (format == VIDEOIN_FORMAT_422) {
 		vWriteVIDEOINMsk(VIDEO_IN_CONFIG, 0, CONFIG_420_MODE);
 		vWriteVIDEOINMsk(VIDEO_IN_INPUT_CTRL, VIDEO_IN_444_MODE,
 			VIDEO_IN_444_MODE);
 		vWriteVIDEOINMsk(VIDEO_IN_LINE, 0, C2_ENABLE);
+		// all yv write done irq
+		vWriteVIDEOINMsk(VIDEO_IN_REQ_OUT, 1 << 24, VIDEO_IN_IRQ_MODE);
 	} else {
 		vWriteVIDEOINMsk(VIDEO_IN_CONFIG, 0, CONFIG_420_MODE);
 		vWriteVIDEOINMsk(VIDEO_IN_INPUT_CTRL, 0, VIDEO_IN_444_MODE);
 		vWriteVIDEOINMsk(VIDEO_IN_LINE, C2_ENABLE, C2_ENABLE);
+		// all yuv write done irq
+		vWriteVIDEOINMsk(VIDEO_IN_REQ_OUT, 0 << 24, VIDEO_IN_IRQ_MODE);
 	}
 
 	return 0;

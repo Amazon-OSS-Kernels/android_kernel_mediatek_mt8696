@@ -662,6 +662,7 @@ struct src_params_t {
 	uint32_t sec_handle_in;
 	uint32_t sec_handle_out;
 	uint32_t len_tmp;
+	uint32_t sec_offset;
 	uint32_t sec_handle_len;
 	int is_rbsp;
 	enum DV_RPU_TYPE rpu_type;

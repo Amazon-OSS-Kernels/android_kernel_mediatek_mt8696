@@ -93,9 +93,9 @@ struct fg_hw_reg_output {
 
 	MS_U8 force_write;
 
-	MS_U8 scaling_points_y[AV1_MAX_GRAIN_POINT_CNT][2];
-	MS_U8 scaling_points_cb[AV1_MAX_GRAIN_POINT_CNT][2];
-	MS_U8 scaling_points_cr[AV1_MAX_GRAIN_POINT_CNT][2];
+	MS_U8 scaling_points_y[FG_GRAIN_POINT_MAX][2];
+	MS_U8 scaling_points_cb[FG_GRAIN_POINT_MAX][2];
+	MS_U8 scaling_points_cr[FG_GRAIN_POINT_MAX][2];
 
 	MS_U8 ar_coeffs_y[24];
 	MS_U8 ar_coeffs_cb[25];

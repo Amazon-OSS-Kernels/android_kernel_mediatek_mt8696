@@ -38,6 +38,91 @@ static struct dentry *debugfs;
 static void *buffer_va;
 static unsigned int buffer_mva;
 
+#ifndef STR_CVT_U32
+#define STR_CVT_U32(p, val, action)\
+	do {			\
+		int ret = 0;	\
+		const char *tmp;	\
+		tmp = strsep(p, ","); \
+		if (tmp == NULL) \
+			break; \
+		ret = kstrtouint(tmp, 0, (unsigned int *)val); \
+		if (ret != 0) {\
+			pr_info("[ERROR]return error: %d\n" \
+				"  file : %s, line : %d\n",		\
+				ret, __FILE__, __LINE__);\
+			action; \
+		} \
+	} while (0)
+#endif
+
+static bool videoin_dump_data(const char *opt)
+{
+	if (strncmp(opt, "init:", 5) == 0) {
+		uint32_t enable = 0;
+		uint32_t bit_mode = 0;
+		uint32_t src_sel = 0;
+		uint32_t color_fmt = 0;
+		uint32_t w = 0;
+		uint32_t h = 0;
+		uint32_t x = 0;
+		uint32_t y = 0;
+		uint32_t mode = 0;
+		uint32_t en_align = 0;
+		int ret = 0;
+
+		char *p = (char *)opt + 5;
+
+		STR_CVT_U32(&p, &enable, goto Error);
+		STR_CVT_U32(&p, &src_sel, goto Error);
+		STR_CVT_U32(&p, &color_fmt, goto Error);
+		STR_CVT_U32(&p, &bit_mode, goto Error);
+		STR_CVT_U32(&p, &mode, goto Error);
+		STR_CVT_U32(&p, &en_align, goto Error);
+		STR_CVT_U32(&p, &w, goto Error);
+		STR_CVT_U32(&p, &h, goto Error);
+		STR_CVT_U32(&p, &x, goto Error);
+		STR_CVT_U32(&p, &y, goto Error);
+
+		disp_videoin_clk_enable(true);
+		videoin_shadow(false);
+		W2D_test(enable, src_sel,
+			color_fmt, bit_mode, mode, en_align, w, h, x, y);
+		ret = disp_videoin_wait_frame_done();
+		if (!ret)
+			pr_info("cpt wait frame timeout\n");
+
+		videoin_hal_enable(false);
+		disp_videoin_clk_enable(false);
+
+		capture_frame(1, w, h, bit_mode, color_fmt, (uint8_t *)buf_va);
+
+	} else if (strncmp(opt, "dump:", 5) == 0) {
+		uint32_t id = 0;
+		char *p = (char *)opt + 5;
+
+		STR_CVT_U32(&p, &id, goto Error);
+
+		pr_info("w2d dump data\n");
+
+	} else if (strncmp(opt, "end:", 4) == 0) {
+		uint32_t enable = 0;
+
+		char *p = (char *)opt + 4;
+
+		STR_CVT_U32(&p, &enable, goto Error);
+		pr_info("capture: end %d\n", enable);
+		if (enable)
+			disp_capture_frame_end();
+	} else {
+		goto Error;
+	}
+
+	return true;
+Error:
+	return false;
+}
+
 static void videoin_process_dbg_opt(const char *opt)
 {
 	int ret = 0;
@@ -100,6 +185,9 @@ static void videoin_process_dbg_opt(const char *opt)
 			buffer_mva, buffer_mva + size,
 			buffer_va, buffer_va + size);
 	} else {
+		if (videoin_dump_data(opt))
+			return;
+
 		goto Error;
 	}
 

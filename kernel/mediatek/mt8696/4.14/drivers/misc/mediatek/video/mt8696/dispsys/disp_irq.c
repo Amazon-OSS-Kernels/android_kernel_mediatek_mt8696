@@ -39,6 +39,8 @@ static const char *_get_irq_name(enum DISP_IRQ_E irq)
 		return "disp4_vsync";
 	case DISP_IRQ_BEFIFO:
 		return "befifo_eof";
+	case DISP_IRQ_VIDEO_IN:
+		return "video_in";
 	default:
 		DISP_LOG_E("invalid irq = 0x%x\n", irq);
 		return "unknown";

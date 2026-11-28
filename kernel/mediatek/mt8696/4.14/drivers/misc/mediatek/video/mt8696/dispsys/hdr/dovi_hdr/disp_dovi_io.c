@@ -820,7 +820,7 @@ void disp_dovi_idk_dump_vin(bool enable,
 		videoin_hal_set_active_zone(h_start,
 			v_odd_start, v_even_start);
 		//add for 8696 idk
-		videoin_idk_set(enable, height);
+		videoin_idk_set(enable, width, height);
 		vdout_sys_hal_idk_set(enable, htotal);
 	}
 }

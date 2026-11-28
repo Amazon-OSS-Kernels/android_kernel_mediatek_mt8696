@@ -15,8 +15,7 @@
 #include <linux/wait.h>
 
 #include "disp_adl_if.h"
-#include "disp_fg_if.h"
-
+#include "fg_info.h"
 #include "fg_hal.h"
 #include "fg_hw.h"
 
@@ -132,9 +131,14 @@ static void fg_write_reg_mask(void __iomem *address, u32 value, u32 mask)
 void fg_hal_reg_update(enum fg_hw_id hw_id, struct fg_hw_reg_output *params_hw_reg)
 {
 	void __iomem *fg_base = disp_fg_reg_base[hw_id];
+	bool is_8bit = params_hw_reg->bit_depth == 8;
 	u32 idx;
 
 	FG_FUNC();
+
+	/* d.s c:0x15011068, %le %long 0x00000800, */
+	fg_write_reg(fg_base + FG_REG_XX(0x1A),
+		     ((is_8bit << 11)));
 
 	/* ar_coeff_y[0 - 23]
 	 * reg 0x00 - 0x14
@@ -185,7 +189,7 @@ void fg_hal_reg_update(enum fg_hw_id hw_id, struct fg_hw_reg_output *params_hw_r
 	fg_write_reg(fg_base + FG_REG_XX(0x15),
 		     ((0 << 4) |	/* 420 repeat la md */
 		      (1 << 5) |	/* 420 repeat en*/
-		      (1 << 6) |	/* 10b repeat en*/
+		      ((!is_8bit) << 6) |	/* 10b repeat en*/
 		      (params_hw_reg->y_bypass_en << 8) |
 		      (params_hw_reg->cb_bypass_en << 9) |
 		      (params_hw_reg->cr_bypass_en << 10) |
@@ -309,10 +313,7 @@ static void fg_hal_adl_update_gns(struct fg_hw_reg_output *params_hw_reg,
 
 	FG_FUNC();
 
-	if (params_hw_reg->bit_depth == 8)
-		mask_bit = 0xff;
-	else
-		mask_bit = 0x3ff;
+	mask_bit = 0x3ff;
 
 	/* luma_grain_block size 73 x 82 = 5986 */
 	/* adl table size 73 x 11 x 10 = 8030 */

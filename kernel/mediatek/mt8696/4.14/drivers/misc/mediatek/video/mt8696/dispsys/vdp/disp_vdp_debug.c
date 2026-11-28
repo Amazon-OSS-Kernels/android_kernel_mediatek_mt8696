@@ -156,6 +156,7 @@ static void vdp_process_dbg_opt(const char *opt)
 {
 	/*char *buf = dbg_buf + strlen(dbg_buf);*/
 
+	DISP_LOG_I("parse command %s DEBUG\n", opt);
 	if (0) {
 		DISP_LOG_I("parse command %s\n", opt);
 	} else if (strncmp(opt, "regr:", 5) == 0) {
@@ -318,6 +319,13 @@ static void vdp_process_dbg_opt(const char *opt)
 		STR_CONVERT(&p, &allm_en, uint, goto Error);
 		force_decode_allm = allm_en;
 
+	} else if (strncmp(opt, "pause_frame:", 12) == 0) {
+		char *p = (char *)opt + 12;
+		unsigned int pause_frame = 0;
+
+		STR_CONVERT(&p, &pause_frame, uint, goto Error);
+		pause_frame_g = pause_frame;
+		DISP_LOG_I("pause_frame_g = %u\n", pause_frame_g);
 	} else {
 		DISP_LOG_E(
 			"parse command error!\n%s\n\n%s sizeof(VDP_STR_HELP) %d\n",

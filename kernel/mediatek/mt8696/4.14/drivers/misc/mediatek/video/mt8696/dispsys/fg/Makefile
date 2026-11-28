@@ -4,6 +4,7 @@
 ccflags-y +=  -I$(srctree)/drivers/misc/mediatek/video/$(MTK_PLATFORM)/dispsys/inc	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/sync/      \
 							-I$(srctree)/drivers/misc/mediatek/mmp \
+							-I$(srctree)/drivers/misc/mediatek/sync \
 							-I$(srctree)/drivers/staging/android/ion \
 							-I$(srctree)/drivers/staging/android/ion/mtk \
 							-I$(srctree)/drivers/staging/android/uapi/ \
@@ -27,6 +28,7 @@ ccflags-y +=  -I$(srctree)/drivers/misc/mediatek/video/$(MTK_PLATFORM)/dispsys/i
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/disp_hal/hdr/cfd   \
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/hdr/	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/adl/	\
+							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/vdp/	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/disp_hal/videoin	\
 							-I$(srctree)/drivers/misc/mediatek/video/$(CONFIG_MTK_PLATFORM)/dispsys/disp_hal/disp_mix	\
 							-I$(srctree)/drivers/misc/mediatek/include/mt-plat/trustzone	\
@@ -35,7 +37,15 @@ ccflags-y +=  -I$(srctree)/drivers/misc/mediatek/video/$(MTK_PLATFORM)/dispsys/i
 
 
 #common
-obj-y += disp_fg_if.o disp_fg_drv.o disp_fg_pre_drv.o disp_fg_pre_scale.o disp_fg_debug.o disp_fg_tz_client.o
-
+obj-y += disp_fg_if.o \
+	 disp_fg_drv.o \
+	 disp_fg_pre_drv.o \
+	 disp_fg_pre_scale.o \
+	 disp_fg_debug.o \
+	 disp_fg_tz_client.o \
+	 disp_fg_common.o \
+	 disp_fg_drv_v2.o \
+	 disp_fg_tbl.o \
+	 disp_bitstream.o
 
 # EOF

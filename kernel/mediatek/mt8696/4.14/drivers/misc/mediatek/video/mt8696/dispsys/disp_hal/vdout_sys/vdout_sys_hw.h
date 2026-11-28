@@ -42,6 +42,25 @@
 	#define SCL_VCKSEL (0x1 << 29)
 	#define HD_HALF (0x1 << 30)
 
+#define VDTCLK_CFG2 0x5C8	/* 0x5c8 */
+	#define VDOUT_HIGH4_MASK	(0xf << 28)
+	#define VDOUT_BIT31_28_VAL_0	(0x0 << 28)
+	#define VDOUT_BIT31_28_VAL_1	(0x1 << 28)
+	#define VDOUT_BIT31_28_VAL_2	(0x2 << 28)
+	#define VDOUT_BIT31_28_VAL_3	(0x3 << 28)
+	#define VDOUT_BIT31_28_VAL_4	(0x4 << 28)
+	#define VDOUT_BIT31_28_VAL_5	(0x5 << 28)
+	#define VDOUT_BIT31_28_VAL_6	(0x6 << 28)
+	#define VDOUT_BIT31_28_VAL_7	(0x7 << 28)
+	#define VIDEOIN_CLK_594M	594
+	#define VIDEOIN_CLK_297M	297
+	#define VIDEOIN_CLK_296M	296
+	#define VIDEOIN_CLK_148M	148
+	#define VIDEOIN_CLK_74M	74
+	#define VIDEOIN_CLK_108M	108
+	#define VIDEOIN_CLK_54M	54
+	#define VIDEOIN_CLK_27M	27
+
 #define VDTCLK_CFG3 0x5cc /* 0x15cc */
 	/* set this bit to 1 when use w2d write 480p output*/
 	#define VIDEOIN_NEW_SD_SEL (0x01 << 31)

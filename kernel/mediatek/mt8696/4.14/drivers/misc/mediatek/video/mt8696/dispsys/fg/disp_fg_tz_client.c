@@ -13,7 +13,6 @@
 
 #include <linux/slab.h>
 #include <linux/types.h>
-#include "disp_info.h"
 
 #include <kree/mem.h>
 #include <kree/system.h>
@@ -23,6 +22,7 @@
 
 #include "disp_fg_tz_client.h"
 #include "disp_fg_if.h"
+#include "fg_info.h"
 
 struct disp_fg_share_memory_info_t *fg_share_mem;
 
@@ -64,7 +64,7 @@ static int fg_sec_create_share_memory(void)
 		return -1;
 	}
 
-	FG_LOG_I("share memory create 0x%p size %u\n", fg_share_mem, size);
+	FG_LOG_D("share memory create 0x%p size %u\n", fg_share_mem, size);
 
 	memset((void *)fg_share_mem, 0, size);
 
@@ -180,7 +180,7 @@ static int fg_sec_share_mem_service_call(enum FG_TZ_CALL_CMD cmd, enum FG_TZ_CAL
 	fg_param[0].memref.offset = 0;
 	fg_param[0].memref.size = size;
 
-	FG_LOG_I("cmd %d buf 0x%p size %u handle 0x%X\n",
+	FG_LOG_D("cmd %d buf 0x%p size %u handle 0x%X\n",
 		  cmd, buffer, size,
 		  fg_param[0].memref.handle);
 
@@ -225,7 +225,7 @@ int fg_sec_set_debug_level(uint32_t log_level)
 	return ret;
 }
 
-int fg_sec_get_params(struct mtk_disp_film_grain_md_t *fg_info)
+int fg_sec_get_params(struct mtk_vdp_film_grain_md_t *fg_info)
 {
 	int ret = 0;
 	uint32_t size = sizeof(struct disp_fg_share_memory_info_t);
@@ -237,18 +237,17 @@ int fg_sec_get_params(struct mtk_disp_film_grain_md_t *fg_info)
 	}
 
 	fg_share_mem->sec_handle = fg_info->sec_handle;
-	fg_share_mem->len = fg_info->len;
+	fg_share_mem->len = fg_info->len_all;
 	fg_share_mem->offset = fg_info->offset;
 
 	ret = fg_sec_share_mem_service_call(
 		FG_TZ_CALL_CMD_FIND_FG_INFO_BUFFER,
 		FG_TZ_CALL_DIR_MEMREF_INOUT,
 		(void *)p_fg_share_mem_handle, size);
-
 	if (ret)
 		FG_ERR("%s fail[%d]\n", __func__, ret);
 
-	fg_info->addr = &fg_share_mem->buff[0];
+	memcpy(fg_info->buff, &fg_share_mem->buff[0], fg_info->len_all);
 
 	return ret;
 }

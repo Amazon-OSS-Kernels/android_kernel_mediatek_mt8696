@@ -66,6 +66,11 @@ enum VDOUT_SYS_IRQ_BIT {
 	VDOUT_SYS_IRQ_FEFIFO_UHD = 0x1 << 13,
 };
 
+enum MM_SYS_IRQ_BIT {
+	MM_SYS_IRQ_VIDEO_IN_B = 0x1 << 0,
+	MM_SYS_IRQ_OSD_FHD_VSYNC = 0x1 << 7,
+};
+
 enum DISP_PATH {
 	DISP_PATH_MAIN_VDO,
 	DISP_PATH_SUB_VDO,
@@ -180,5 +185,5 @@ void vdout_sys_hal_shadow_en(bool en);
 void vdout_sys_hal_shadow_update(void);
 int vdout_sys_hal_init(struct vdout_init_param *param);
 void vdout_sys_hal_idk_set(bool en, uint16_t htotal);
-
+void videoin_sys_hal_idk_set(bool en, struct disp_hw_resolution res);
 #endif

@@ -309,3 +309,17 @@ config COMMON_CLK_MT8696_VENC
 	  MediaTek MT8696 venc clocks
 	  disable it when don't need to use
 	  venc related feature.
+
+config MTK_CLKMGR_DEBUG
+	bool "Clock Manager Debug Support for Mediatek SoCs"
+	help
+	  Choose this option if you have a Mediatek SoCs.
+	  This driver provides clock driver unit test nodes
+	  and clock driver debug feature. Trigger by clock
+	  debug cmd.
+
+	  Note that This option should only be enabled in
+	  debug builds or development environments. Enabling
+	  this option in production builds may expose debug
+	  nodes, which could lead to potential security
+	  vulnerabilities.

@@ -234,6 +234,7 @@ struct imgresz_src_buf_info {
 	uint32_t                       ufo_ylen_buf_len;/* C always half of Y*/
 	uint32_t                       ufo_ybuf_len;    /* C always half of Y*/
 	bool                         ufo_jump;
+	bool tilemode;            /* ufo 10bit: 2bit HEVC tile mode */
 };
 
 struct imgresz_dst_buf_info {

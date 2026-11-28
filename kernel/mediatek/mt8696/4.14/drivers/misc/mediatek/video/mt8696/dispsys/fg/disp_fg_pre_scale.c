@@ -22,7 +22,7 @@
 #include "disp_adl_if.h"
 #include "disp_fg_if.h"
 #include "fg_hal.h"
-#include "disp_info.h"
+#include "fg_info.h"
 #include "disp_fg_drv.h"
 #include "disp_fg_pre_drv.h"
 

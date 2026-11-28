@@ -2248,12 +2248,23 @@ uint32_t disp_dovi_get_rpu_info(uint32_t idx, uint32_t first_frame,
 		p_src_param[idx].svp = true;
 		p_src_param[idx].sec_handle =
 			dovi_md_info->sec_handle;
-		p_src_param[idx].rpu_bs_len =
-			dovi_md_info->len;
+		if (first_frame && (dovi_md_info->keyfrm_len > dovi_md_info->len)) {
+			p_src_param[idx].rpu_bs_len =
+				dovi_md_info->keyfrm_len;
+			p_src_param[idx].sec_offset =
+				dovi_md_info->keyfrm_sec_handle_offset;
+		} else {
+			p_src_param[idx].rpu_bs_len =
+				dovi_md_info->len;
+			p_src_param[idx].sec_offset =
+				dovi_md_info->sec_handle_offset;
+		}
 
-		dovi_rpu("svpfrae:%d, %d rpu_len:%d, handle:%d\n", idx,
-			 p_src_param[LAYER0].src_frame_num, dovi_md_info->len,
-			 dovi_md_info->sec_handle);
+		dovi_rpu("svpfrae:%d, %d hdl:0x%x(%d %d)(0x%x 0x%x)\n", idx,
+			first_frame, p_src_param[idx].sec_handle,
+			dovi_md_info->len, dovi_md_info->keyfrm_len,
+			dovi_md_info->sec_handle_offset,
+			dovi_md_info->keyfrm_sec_handle_offset);
 	} else {
 		p_src_param[idx].svp = false;
 		p_src_param[idx].is_rbsp = 0;

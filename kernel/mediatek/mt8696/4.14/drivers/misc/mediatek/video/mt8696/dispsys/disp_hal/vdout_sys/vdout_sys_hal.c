@@ -19,6 +19,7 @@
 #include "vdout_sys_hal.h"
 #include "vdout_sys_hw.h"
 
+#define HZ_PER_MHZ	1000000
 struct vdout_context_t vdout;
 
 void vdout_sys_hal_4k2k_clock_enable(uint32_t res)
@@ -110,6 +111,33 @@ void vdout_sys_hal_idk_set(bool en, uint16_t htotal)
 			vWriteVDOUTMsk(0x5C8, (0x2 << 28), (0xf << 28));//2k60hz
 	}
 	//vWriteMMSYSMsk(MMSYS_COMMON_CFG0, (0x5 << 16), (0xf << 16));
+}
+
+void videoin_sys_hal_idk_set(bool en, struct disp_hw_resolution res)
+{
+	if (en) {
+		uint32_t temp = 0;
+
+		temp = (res.htotal * res.vtotal * res.frequency) / HZ_PER_MHZ;
+		if (temp == VIDEOIN_CLK_594M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_0, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_296M || temp == VIDEOIN_CLK_297M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_1, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_148M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_2, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_74M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_3, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_108M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_4, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_54M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_5, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_27M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_6, VDOUT_HIGH4_MASK);
+		else if (temp == VIDEOIN_CLK_594M)
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_7, VDOUT_HIGH4_MASK);
+		else
+			vWriteVDOUTMsk(VDTCLK_CFG2, VDOUT_BIT31_28_VAL_2, VDOUT_HIGH4_MASK);
+	}
 }
 
 void vdout_sys_hal_videoin_source_sel(enum VIDEOIN_SRC_SEL src_point)
